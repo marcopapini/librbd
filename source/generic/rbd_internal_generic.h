@@ -32,9 +32,9 @@
 #include "../compiler/compiler.h"
 #include "architecture.h"
 
+
 /*< Limit number of threads in SMP to 256 */
 #define MAX_NUM_THREADS                 256
-
 
 /*< If CPU_SMP flag has not been provided, disable SMP */
 #if !defined(CPU_SMP)
@@ -46,6 +46,21 @@
 #define CPU_ENABLE_SIMD                 0
 #endif /* !defined(CPU_ENABLE_SIMD) */
 
+#if defined(COMPILER_GCC) || defined(COMPILER_CLANG)
+#define RBD_MEMCPY(dst, src, size)      __builtin_memcpy((dst), (src), (size))
+#define RBD_MEMMOVE(dst, val, size)     __builtin_memmove((dst), (val), (size))
+#define RBD_MEMSET(dst, val, size)      __builtin_memset((dst), (val), (size))
+#define RBD_STRDUP(str)                 strdup((str))
+#else
+#define RBD_MEMCPY(dst, src, size)      memcpy((dst), (src), (size))
+#define RBD_MEMMOVE(dst, val, size)     memmove((dst), (val), (size))
+#define RBD_MEMSET(dst, val, size)      memset((dst), (val), (size))
+#if defined(COMPILER_VS)
+#define RBD_STRDUP(str)                 _strdup((str))
+#else
+#define RBD_STRDUP(str)                 strdup((str))
+#endif
+#endif
 
 /* Include architecture-independent RBD Internal header */
 #include "../noarch/rbd_internal_noarch.h"
@@ -62,10 +77,10 @@
 #include "../riscv64/rbd_internal_riscv64.h"
 #endif
 
-
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
 #define MIN_BATCH_SIZE              (20000)     /* Minimum batch size in SMP RBD resolution */
 #endif /* CPU_SMP != 0 */
+
 
 #if defined(ARCH_UNKNOWN) || (CPU_ENABLE_SIMD == 0)
 struct rbdKooNGenericShannonRecursionData
@@ -96,7 +111,7 @@ struct rbdKooNGenericShannonRecursionData
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
     unsigned long long alignAddr;
-    memset(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
+    RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
     alignAddr = ((unsigned long long)(&data->buff) + sizeof(double) - 1) & ~(sizeof(double) - 1);
     data->s1dR = (double *)alignAddr;
 }
@@ -271,6 +286,7 @@ static inline unsigned int nextPow2(unsigned int n)
     n |= n >> 16;
     return n + 1;
 }
+
 
 /**
  * prefetchRead

@@ -82,6 +82,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdHotStandbyWorkerAvx512f(struct rbdHot
     return NULL;
 }
 
+
 /**
  * rbdHotStandbyStepVNdAvx512f
  *

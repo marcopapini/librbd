@@ -98,4 +98,5 @@ HIDDEN void *rbdReliabilitySumWorker(void *arg)
     return rbdReliabilitySumWorkerNoarch(data);
 }
 
+
 #endif /* defined(ARCH_RISCV64) && CPU_ENABLE_SIMD != 0 */

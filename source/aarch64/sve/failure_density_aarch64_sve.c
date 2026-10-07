@@ -23,6 +23,7 @@
 #include "../../generic/rbd_internal_generic.h"
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
+#if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../failure_density_aarch64.h"
 
@@ -52,7 +53,6 @@
  */
 HIDDEN FUNCTION_TARGET("+sve") void rbdFailureDensityWorkerSve(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
-#if !defined(COMPILER_VS)
     svfloat64_t vNdR;
     svfloat64_t vNdZeros;
     svfloat64_t vNdTmp;
@@ -84,8 +84,8 @@ HIDDEN FUNCTION_TARGET("+sve") void rbdFailureDensityWorkerSve(double *reliabili
         /* Increment current time instant */
         idx += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 }
 
 
+#endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */

@@ -43,7 +43,7 @@
  * Return (int):
  *  The number of trailing ones, -1 if the given value is 0xFFFFFFFF
  */
-static inline int cntto(unsigned int val) {
+static inline ALWAYS_INLINE int cntto(unsigned int val) {
     int bit;
 
     /* If the value is 0xFFFFFFFF, then the count trailing ones is undefined, return -1 */

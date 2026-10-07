@@ -92,4 +92,5 @@ HIDDEN void *rbdBridgeIdenticalWorker(void *arg)
     return rbdBridgeIdenticalWorkerVsx(data);
 }
 
+
 #endif /* defined(ARCH_POWER8) && CPU_ENABLE_SIMD != 0 */

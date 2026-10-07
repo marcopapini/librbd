@@ -57,9 +57,11 @@ HIDDEN void *rbdBridgeGenericWorker(void *arg)
     /* Retrieve Bridge RBD data */
     data = (struct rbdBridgeData *)arg;
 
+#if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
         return rbdBridgeGenericWorkerSve(data);
     }
+#endif /* !defined(COMPILER_VS) */
 
     return rbdBridgeGenericWorkerNeon(data);
 }
@@ -93,11 +95,14 @@ HIDDEN void *rbdBridgeIdenticalWorker(void *arg)
     /* Retrieve Bridge RBD data */
     data = (struct rbdBridgeData *)arg;
 
+#if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
         return rbdBridgeIdenticalWorkerSve(data);
     }
+#endif /* !defined(COMPILER_VS) */
 
     return rbdBridgeIdenticalWorkerNeon(data);
 }
+
 
 #endif /* defined(ARCH_AARCH64) && CPU_ENABLE_SIMD != 0 */

@@ -90,4 +90,5 @@ HIDDEN void *rbdReliabilitySumWorker(void *arg)
     return rbdReliabilitySumWorkerVsx(data);
 }
 
+
 #endif /* defined(ARCH_POWER8) && CPU_ENABLE_SIMD != 0 */

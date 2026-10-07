@@ -149,6 +149,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdParallelIdenticalWorkerAvx512f(struct
     return NULL;
 }
 
+
 /**
  * rbdParallelGenericStepVNdAvx512f
  *

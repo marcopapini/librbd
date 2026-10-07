@@ -53,12 +53,15 @@
  */
 HIDDEN void rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
+#if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
         rbdFailureDensityWorkerSve(reliability, failureDensity, numTimes, deltaT);
         return;
     }
+#endif /* !defined(COMPILER_VS) */
 
     rbdFailureDensityWorkerNeon(reliability, failureDensity, numTimes, deltaT);
 }
+
 
 #endif /* defined(ARCH_AARCH64) && CPU_ENABLE_SIMD != 0 */

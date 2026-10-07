@@ -30,6 +30,7 @@
 #if defined(COMPILER_VS)
 #include <intrin.h>
 
+
 #define AVX_ID              1       /* cpuid identifier to retrieve AVX support */
 #define AVX_REG             2       /* Register identifier (ECX) to retrieve AVX support */
 #define AVX_BIT             28      /* Bit to retrieve to retrieve AVX support */
@@ -212,5 +213,6 @@ HIDDEN unsigned int retrieveAmd64CpuInfo(unsigned int numCores)
 
     return numCores;
 }
+
 
 #endif /* defined(ARCH_AMD64) && CPU_ENABLE_SIMD != 0 */

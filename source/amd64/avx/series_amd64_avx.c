@@ -161,6 +161,7 @@ HIDDEN void *rbdSeriesIdenticalWorkerAvx(struct rbdSeriesData *data)
     return NULL;
 }
 
+
 /**
  * rbdSeriesGenericStepV4dAvx
  *

@@ -23,14 +23,13 @@
 #include "../../generic/rbd_internal_generic.h"
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
+#if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../cold_standby_aarch64.h"
 #include "../integral_aarch64.h"
 
 
-#if !defined(COMPILER_VS)
 static void rbdColdStandbyStepVNdSve(svbool_t pg, struct rbdColdStandbyData *data, unsigned int time);
-#endif /* !defined(COMPILER_VS) */
 
 
 /**
@@ -56,7 +55,6 @@ static void rbdColdStandbyStepVNdSve(svbool_t pg, struct rbdColdStandbyData *dat
  */
 HIDDEN FUNCTION_TARGET("+sve") void *rbdColdStandbyWorkerSve(struct rbdColdStandbyData *data)
 {
-#if !defined(COMPILER_VS)
     unsigned int batchSize;
     unsigned int time;
     unsigned int vectorSize;
@@ -87,12 +85,11 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdColdStandbyWorkerSve(struct rbdColdStand
         /* Increment current time instant */
         time += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 
     return NULL;
 }
 
-#if !defined(COMPILER_VS)
+
 /**
  * rbdColdStandbyStepVNdSve
  *
@@ -129,7 +126,7 @@ static FUNCTION_TARGET("+sve") void rbdColdStandbyStepVNdSve(svbool_t pg, struct
     /* Cap the computed reliability and set it into output array */
     svst1(pg, &data->output[time], capReliabilityVNdSve(pg, vNdRes));
 }
+
+
 #endif /* !defined(COMPILER_VS) */
-
-
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */

@@ -86,6 +86,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdHotStandbyWorkerRvv(struct rbdHotStan
     return NULL;
 }
 
+
 /**
  * rbdHotStandbyStepVNdRvv
  *

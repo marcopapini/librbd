@@ -46,6 +46,9 @@ struct aarch64Cpu
 
 static struct aarch64Cpu aarch64Cpu;
 
+
+#if !defined(COMPILER_VS)
+
 /**
  * aarch64SveSupported
  *
@@ -74,6 +77,8 @@ HIDDEN unsigned int aarch64SveSupported(void)
     /* Return AArch64 SVE instruction set supported by the system */
     return aarch64Cpu.sveSupported;
 }
+
+#endif /* !defined(COMPILER_VS) */
 
 /**
  * retrieveAarch64CpuInfo
@@ -151,5 +156,6 @@ HIDDEN unsigned int retrieveAarch64CpuInfo(unsigned int numCores)
 
     return numCores;
 }
+
 
 #endif /* defined(ARCH_AMD64) && CPU_ENABLE_SIMD != 0 */

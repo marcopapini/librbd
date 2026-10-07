@@ -30,6 +30,7 @@
 #if defined(COMPILER_VS)
 #include <intrin.h>
 
+
 #define SSE2_ID             1       /* cpuid identifier to retrieve SSE2 support */
 #define SSE2_REG            3       /* Register identifier (EDX) to retrieve SSE2 support */
 #define SSE2_BIT            26      /* Bit to retrieve to retrieve SSE2 support */
@@ -127,5 +128,6 @@ HIDDEN unsigned int retrieveX86CpuInfo(unsigned int numCores)
 
     return numCores;
 }
+
 
 #endif /* defined(ARCH_X86) && CPU_ENABLE_SIMD != 0 */

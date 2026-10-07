@@ -57,9 +57,11 @@ HIDDEN void *rbdSeriesGenericWorker(void *arg)
     /* Retrieve Series RBD data */
     data = (struct rbdSeriesData *)arg;
 
+#if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
         return rbdSeriesGenericWorkerSve(data);
     }
+#endif /* !defined(COMPILER_VS) */
 
     return rbdSeriesGenericWorkerNeon(data);
 }
@@ -93,11 +95,14 @@ HIDDEN void *rbdSeriesIdenticalWorker(void *arg)
     /* Retrieve Series RBD data */
     data = (struct rbdSeriesData *)arg;
 
+#if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
         return rbdSeriesIdenticalWorkerSve(data);
     }
+#endif /* !defined(COMPILER_VS) */
 
     return rbdSeriesIdenticalWorkerNeon(data);
 }
+
 
 #endif /* defined(ARCH_AARCH64) && CPU_ENABLE_SIMD != 0 */

@@ -139,6 +139,7 @@ HIDDEN void *rbdParallelIdenticalWorkerSse2(struct rbdParallelData *data)
     return NULL;
 }
 
+
 /**
  * rbdParallelGenericStepV2dSse2
  *

@@ -31,7 +31,6 @@
 /* Platform-specific functions for x86 SSE2 instruction set */
 void *rbdKooNFillWorkerSse2(struct rbdKooNFillData *data);
 void *rbdKooNGenericShannonWorkerSse2(struct rbdKooNGenericShannonData *data);
-void *rbdKooNBddWorkerSse2(struct rbdKooNBddData *data);
 void *rbdKooNIdenticalWorkerSse2(struct rbdKooNIdenticalData *data);
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
 

@@ -1,0 +1,213 @@
+/*
+ *  Component: bdd_amd64_avx512f.c
+ *  Binary Decision Diagram (BDD) RBD management - Optimized using amd64 AVX512F instruction set
+ *
+ *  librbd - Reliability Block Diagrams evaluation library
+ *  Copyright (C) 2020-2026 by Marco Papini <papini.m@gmail.com>
+ *
+ *  This program is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU Affero General Public License as published
+ *  by the Free Software Foundation, either version 3 of the License, or
+ *  any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU Affero General Public License for more details.
+ *
+ *  You should have received a copy of the GNU Affero General Public License
+ *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+
+#include "../../generic/rbd_internal_generic.h"
+
+#if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
+#include "../rbd_internal_amd64.h"
+#include "../bdd_amd64.h"
+
+
+static double *rbdBddAvx512f(struct rbdBddData *data, int nodeIdx, unsigned int timeStart, unsigned int numSteps);
+
+
+/**
+ * rbdBddStepVNdAvx512f
+ *
+ * Compute the Reliability value for a BDD Node with amd64 AVX512F 512bit
+ *
+ * Input:
+ *      __mmask8 mask
+ *      double *r
+ *      double *h
+ *      double *l
+ *
+ * Output:
+ *      double *o
+ *
+ * Description:
+ *  This function computes the reliability value of a RBD system through BDD Evaluation
+ *  using amd64 AVX512F 512bit
+ *
+ * Parameters:
+ *      mask: AVX512F 8-bit mask used during current step
+ *      r: reliability value of BDD Variable under analysis
+ *      h: reliability value of BDD High Node, i.e., the BDD Variable is working
+ *      l: reliability value of BDD Low Node, i.e., the BDD Variable is failed
+ *      o: output reliability value
+ *
+ * Return:
+ *  None
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("avx512f") void rbdBddStepVNdAvx512f(__mmask8 mask, double *r, double *h, double *l, double *o)
+{
+    __m512d vNdR;
+    __m512d vNdH;
+    __m512d vNdL;
+    __m512d vNdRes;
+
+    /* Compute the reliability of the BDD Node NODE = R * H + (1 - R) * L */
+    vNdR = _mm512_maskz_loadu_pd(mask, r);
+    vNdL = _mm512_maskz_loadu_pd(mask, l);
+    vNdRes = _mm512_maskz_fnmadd_pd(mask, vNdR, vNdL, vNdL);
+    vNdH = _mm512_maskz_loadu_pd(mask, h);
+    vNdRes = _mm512_maskz_fmadd_pd(mask, vNdR, vNdH, vNdRes);
+    _mm512_mask_storeu_pd(o, mask, capReliabilityVNdAvx512f(mask, vNdRes));
+}
+
+
+/**
+ * rbdBddWorkerAvx512f
+ *
+ * RBD Worker function exploiting BDD Evaluation with amd64 AVX512F instruction set
+ *
+ * Input:
+ *      struct rbdBddData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements RBD Worker exploiting BDD Evaluation using
+ *  amd64 AVX512F instruction set.
+ *  It is responsible to compute the reliabilities over a given batch of a RBD system
+ *
+ * Parameters:
+ *      data: RBD BDD data structure
+ *
+ * Return (void *):
+ *  NULL
+ */
+HIDDEN void *rbdBddWorkerAvx512f(struct rbdBddData *data)
+{
+    unsigned int time;
+    unsigned int steps;
+    double *reliability;
+
+    /* Retrieve first time instant to be processed by worker */
+    time = data->batchIdx * BDD_WINDOW_SIZE;
+
+    /* For each time batch to be processed... */
+    while (time < data->numTimes) {
+        /* Compute the number of time instants processed during current batch */
+        steps = u32min(data->numTimes - time, BDD_WINDOW_SIZE);
+        /* Reset that all BDD Nodes (excluding the terminal nodes) are already evaluated */
+        RBD_MEMSET(&data->computedPool[BDD_NUM_TERMINAL], 0,
+               (data->bdd->numNodes - BDD_NUM_TERMINAL) * sizeof(unsigned char));
+        /* Recursively compute reliability of the RBD system using the BDD at current batch */
+        if (rbdBddAvx512f(data, data->bdd->root, time, steps) == NULL) {
+            return NULL;
+        }
+        /* Copy reliability computed with BDD to output */
+        reliability = bddGetValues(data, data->bdd->root);
+        RBD_MEMCPY(&data->output[time], reliability, steps * sizeof(double));
+        /* Increment current time batch */
+        time += (data->numCores * BDD_WINDOW_SIZE);
+    }
+
+    return NULL;
+}
+
+
+/**
+ * rbdBddAvx512f
+ *
+ * Recursively compute the Reliability curve of a BDD Node with amd64 AVX512F instruction set
+ *
+ * Input:
+ *      struct rbdBddData *data
+ *      int nodeIdx
+ *      unsigned int timeStart
+ *      unsigned int numSteps
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This recursive function computes the Reliability curve of the provided BDD Node
+ *  using amd64 AVX512F instruction set
+ *
+ * Parameters:
+ *      data: The RBD BDD Data
+ *      nodeIdx: The BDD Node identified
+ *      timeStart: The first time instant for which the reliability curve is computed
+ *      numSteps: The number of time instants for which the reliability curve is computed
+ *
+ * Return (double *):
+ *  The cached reliability curve of this BDD Node is successful, NULL otherwise
+ */
+static FUNCTION_TARGET("avx512f") double *rbdBddAvx512f(struct rbdBddData *data, int nodeIdx, unsigned int timeStart, unsigned int numSteps)
+{
+    double *nodeValues;
+    double *high;
+    double *low;
+    double *rel;
+    struct bddnode *node;
+    unsigned int tIdx;
+    __mmask8 mask;
+
+    /* Retrieve the values array associated with the current BDD Node */
+    nodeValues = bddGetValues(data, nodeIdx);
+
+    /* If the BDD Node has been already evaluated, then immediately return its reliability */
+    if (data->computedPool[nodeIdx]) {
+        return nodeValues;
+    }
+
+    /* Retrieve the BDD Node */
+    node = &data->bdd->nodes[nodeIdx];
+
+    /* Recursively evaluate the reliability of the high part of the current BDD Node */
+    high = rbdBddAvx512f(data, node->high, timeStart, numSteps);
+    if (high == NULL) {
+        return NULL;
+    }
+    /* Recursively evaluate the reliability of the low part of the current BDD Node */
+    low  = rbdBddAvx512f(data, node->low, timeStart, numSteps);
+    if (low == NULL) {
+        return NULL;
+    }
+
+    /* Retrieve the reliability curve associated with the variable */
+    rel = &data->bdd->vars[node->var].reliability[timeStart];
+
+    /* For each time instant to be evaluated (blocks of 8 time instants)... */
+    for (tIdx = 0; (tIdx + V8D) <= numSteps; tIdx += V8D) {
+        /* Compute the (cached) reliability curve associated with the current BDD Node */
+        rbdBddStepVNdAvx512f((__mmask8)0xFFU, &rel[tIdx], &high[tIdx], &low[tIdx], &nodeValues[tIdx]);
+    }
+    /* Is (at least) 1 time instant remaining? */
+    if (tIdx < numSteps) {
+        /* Compute mask for the management of the tail */
+        mask = (__mmask8)_cvtu32_mask16((1U << (numSteps - tIdx)) - 1);
+        /* Compute the (cached) reliability curve associated with the current BDD Node */
+        rbdBddStepVNdAvx512f(mask, &rel[tIdx], &high[tIdx], &low[tIdx], &nodeValues[tIdx]);
+    }
+
+    /* Set the BDD Node as already evaluated */
+    data->computedPool[nodeIdx] = 1;
+
+    return nodeValues;
+}
+
+
+#endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */

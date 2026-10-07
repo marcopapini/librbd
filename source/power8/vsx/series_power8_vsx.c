@@ -139,6 +139,7 @@ HIDDEN void *rbdSeriesIdenticalWorkerVsx(struct rbdSeriesData *data)
     return NULL;
 }
 
+
 /**
  * rbdSeriesGenericStepV2dVsx
  *

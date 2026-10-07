@@ -43,6 +43,7 @@
 #define HIDDEN                  __attribute__((visibility ("hidden")))
 #endif
 
+
 /**
  * compilerPrefetchRead
  *

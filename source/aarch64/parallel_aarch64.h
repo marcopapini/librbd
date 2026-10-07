@@ -33,8 +33,10 @@ void *rbdParallelGenericWorkerNeon(struct rbdParallelData *data);
 void *rbdParallelIdenticalWorkerNeon(struct rbdParallelData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
+#if !defined(COMPILER_VS)
 void *rbdParallelGenericWorkerSve(struct rbdParallelData *data);
 void *rbdParallelIdenticalWorkerSve(struct rbdParallelData *data);
+#endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 
 

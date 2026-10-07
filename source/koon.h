@@ -27,7 +27,6 @@
 
 #include <limits.h>
 
-#include "generic/bdddata.h"
 #include "generic/rbd_internal_generic.h"
 
 
@@ -50,17 +49,6 @@ struct rbdKooNGenericShannonData
     struct rbdKooNGenericShannonRecursionData recur;    /* Additional data needed for recursive algorithm */
 };
 
-struct rbdKooNBddData
-{
-    unsigned char batchIdx;                             /* Index of work batch */
-    unsigned int numCores;                              /* Number of threads in SMP system */
-    double *output;                                     /* Array of computed reliabilities */
-    unsigned char numComponents;                        /* Number of components of KooN RBD system N */
-    unsigned char minComponents;                        /* Minimum number of components in the KooN system (K) */
-    unsigned int numTimes;                              /* Number of time instants to compute T */
-    struct bdd *bddmgr;                                 /* The BDD Manager */
-};
-
 struct rbdKooNIdenticalData
 {
     unsigned char batchIdx;                             /* Index of work batch */
@@ -74,16 +62,15 @@ struct rbdKooNIdenticalData
     unsigned long long *nCi;                            /* Array of nCi values computed for n=N and i in [K, N] */
 };
 
+
 /* Platform-generic and platform-specific functions */
 void *rbdKooNFillWorker(void *arg);
 void *rbdKooNGenericShannonWorker(void *arg);
-void *rbdKooNBddWorker(void *arg);
 void *rbdKooNIdenticalWorker(void *arg);
 
 /* Platform-generic functions */
 void *rbdKooNFillWorkerNoarch(struct rbdKooNFillData *data);
 void *rbdKooNGenericShannonWorkerNoarch(struct rbdKooNGenericShannonData *data);
-void *rbdKooNBddWorkerNoarch(struct rbdKooNBddData *data);
 void *rbdKooNIdenticalWorkerNoarch(struct rbdKooNIdenticalData *data);
 
 

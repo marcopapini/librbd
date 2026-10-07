@@ -33,8 +33,10 @@ void *rbdBridgeGenericWorkerNeon(struct rbdBridgeData *data);
 void *rbdBridgeIdenticalWorkerNeon(struct rbdBridgeData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
+#if !defined(COMPILER_VS)
 void *rbdBridgeGenericWorkerSve(struct rbdBridgeData *data);
 void *rbdBridgeIdenticalWorkerSve(struct rbdBridgeData *data);
+#endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 
 

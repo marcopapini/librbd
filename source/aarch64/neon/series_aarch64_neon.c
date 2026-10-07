@@ -139,6 +139,7 @@ HIDDEN void *rbdSeriesIdenticalWorkerNeon(struct rbdSeriesData *data)
     return NULL;
 }
 
+
 /**
  * rbdSeriesGenericStepV2dNeon
  *

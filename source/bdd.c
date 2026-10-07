@@ -1,6 +1,6 @@
 /*
  *  Component: bdddata.c
- *  Binary Decision Diagram implementation
+ *  Binary Decision Diagram (BDD) implementation
  *
  *  librbd - Reliability Block Diagrams evaluation library
  *  Copyright (C) 2020-2026 by Marco Papini <papini.m@gmail.com>
@@ -19,24 +19,27 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "bdddata.h"
+#include "bdd.h"
 
-#include "rbd_internal_generic.h"
+#include "generic/rbd_internal_generic.h"
 
 #include <string.h>
 
 
 #define BDD_NODES_MIN_NODES     1024        /* Minimum size for the BDD Nodes */
 #define BDD_CACHE_MIN_SIZE      4096        /* Minimum size for the BDD Manager cache */
-#define BDD_VAR_SIZE            256         /* Size for the BDD Variables */
+#define BDD_VAR_MIN_SIZE        256         /* Minimum size for the BDD Variables */
 
 
 static int bddGetNode(struct bdd *mgr, unsigned int var, int high, int low);
 static int bddNodeRehash(struct bdd *mgr);
 static unsigned int bddNodeHash(unsigned int var, int high, int low, unsigned int size);
+static unsigned int bddVarHash(const char *str, unsigned int size);
 static unsigned int bddIteHash(int i, int t, int e, unsigned int size);
 static int bddCacheLookup(struct bdd *mgr, int i, int t, int e);
 static void bddCacheInsert(struct bdd *mgr, int i, int t, int e, int res);
+static int bddAllocPool(struct rbdBddData *data);
+static void bddFreePool(struct rbdBddData *data);
 
 
 /**
@@ -66,7 +69,7 @@ static void bddCacheInsert(struct bdd *mgr, int i, int t, int e, int res);
  * Return (unsigned int):
  *  The top-most variable
  */
-static inline unsigned int bddFindTopVar(struct bdd *mgr, int i, int t, int e)
+static inline ALWAYS_INLINE unsigned int bddFindTopVar(struct bdd *mgr, int i, int t, int e)
 {
     unsigned int top;
 
@@ -101,7 +104,7 @@ static inline unsigned int bddFindTopVar(struct bdd *mgr, int i, int t, int e)
  * Return (int):
  *  The high variable index if the current is the top variable, the current node otherwise
  */
-static inline int bddGetHigh(struct bdd *mgr, int node, unsigned int top)
+static inline ALWAYS_INLINE int bddGetHigh(struct bdd *mgr, int node, unsigned int top)
 {
     return (mgr->nodes[node].var == top) ? mgr->nodes[node].high : node;
 }
@@ -131,7 +134,7 @@ static inline int bddGetHigh(struct bdd *mgr, int node, unsigned int top)
  * Return (int):
  *  The low variable index if the current is the top variable, the current node otherwise
  */
-static inline int bddGetLow(struct bdd *mgr, int node, unsigned int top)
+static inline ALWAYS_INLINE int bddGetLow(struct bdd *mgr, int node, unsigned int top)
 {
     return (mgr->nodes[node].var == top) ? mgr->nodes[node].low : node;
 }
@@ -146,18 +149,20 @@ static inline int bddGetLow(struct bdd *mgr, int node, unsigned int top)
  *  This function initializes the BDD Manager
  *
  * Input:
- *      unsigned char numThreads
+ *      unsigned int initialNodes
+ *      unsigned int cacheSize
  *
  * Output:
  *      None
  *
  * Parameters:
- *      numThreads: Number of concurrent Threads exploiting this BDD
+ *      initialNodes: Initial number of BDD Nodes
+ *      cacheSize: Number of elements in BDD cache
  *
  * Return (struct bdd *):
  *  The initialized BDD Manager if successful, NULL otherwise
  */
-struct bdd *bddInit(unsigned char numThreads)
+EXTERN struct bdd *bddInit(unsigned int initialNodes, unsigned int cacheSize)
 {
     struct bdd *mgr;
     unsigned int idx;
@@ -168,28 +173,37 @@ struct bdd *bddInit(unsigned char numThreads)
         return NULL;
     }
 
+    /* Ensure that the BDD Nodes array size is at least equal to the minimum */
+    if (initialNodes < BDD_NODES_MIN_NODES) {
+        initialNodes = BDD_NODES_MIN_NODES;
+    }
+    /* Ensure that the cache size is at least equal to the minimum */
+    if (cacheSize < BDD_CACHE_MIN_SIZE) {
+        cacheSize = BDD_CACHE_MIN_SIZE;
+    }
+
     /* Initialize root */
     mgr->root = -1;
 
     /* Initialize and allocate BDD Nodes */
-    mgr->maxNodes = BDD_NODES_MIN_NODES;
-    mgr->stepNodes = BDD_NODES_MIN_NODES;
+    mgr->maxNodes = initialNodes;
+    mgr->stepNodes = initialNodes;
     mgr->nodes = (struct bddnode *)malloc(mgr->maxNodes * sizeof(struct bddnode));
 
     /* Initialize and allocate BDD Nodes hash table */
-    mgr->uniqueTableSize = nextPow2(BDD_NODES_MIN_NODES) << 1;
+    mgr->uniqueTableSize = nextPow2(initialNodes) << 1;
     mgr->uniqueTable = (int *)malloc(mgr->uniqueTableSize * sizeof(int));
 
     /* Initialize and allocate BDD Variables */
-    mgr->maxVars = BDD_VAR_SIZE;
+    mgr->maxVars = BDD_VAR_MIN_SIZE;
     mgr->vars = (struct bddvar *)malloc(mgr->maxVars * sizeof(struct bddvar));
 
     /* Initialize and allocate BDD Variables hash table */
-    mgr->varTableSize = BDD_VAR_SIZE;
-    mgr->varTable = (int *)malloc(BDD_VAR_SIZE * sizeof(int));
+    mgr->varTableSize = nextPow2(BDD_VAR_MIN_SIZE);
+    mgr->varTable = (int *)malloc(mgr->varTableSize * sizeof(int));
 
     /* Initialize and allocate BDD cache */
-    mgr->cacheSize = nextPow2(BDD_CACHE_MIN_SIZE);
+    mgr->cacheSize = nextPow2(cacheSize);
     mgr->opCache = (struct bddcacheentry *)malloc(mgr->cacheSize * sizeof(struct bddcacheentry));
 
     if ((mgr->nodes == NULL) || (mgr->uniqueTable == NULL) ||
@@ -199,7 +213,7 @@ struct bdd *bddInit(unsigned char numThreads)
         return NULL;
     }
 
-    /* Initialize content of nodes hash table, variables hash table and cache */
+    /* Initialize content of nodes hash table, variables hash table cache */
     for (idx = 0; idx < mgr->uniqueTableSize; ++idx) {
         mgr->uniqueTable[idx] = -1;
     }
@@ -209,9 +223,6 @@ struct bdd *bddInit(unsigned char numThreads)
     for (idx = 0; idx < mgr->cacheSize; ++idx) {
         mgr->opCache[idx].i = -1;
     }
-
-    /* Set the number of concurrent Threads exploiting this BDD */
-    mgr->numThreads = numThreads;
 
     /* Create terminal node 0 - FALSE */
     mgr->nodes[BDD_TERMINAL_0].var = 0xFFFFFFFF;
@@ -235,111 +246,43 @@ struct bdd *bddInit(unsigned char numThreads)
  * Free the BDD Manager
  *
  * Input:
- *      struct bdd *mgr
+ *      struct bdd *bdd
  *
  * Output:
- *      struct bdd *mgr
+ *      struct bdd *bdd
  *
  * Description:
  *  This function frees all the memory used by the provided BDD Manager
  *
  * Parameters:
- *      mgr: The BDD Manager to be freed
- *      absoluteMax: Maximum admissible number of BDD Nodes
- *      cacheSize: Number of elements in BDD cache
+ *      bdd: The BDD Manager to be freed
  */
-void bddFree(struct bdd *mgr)
-{
-    /* Free all allocated memory of the BDD Manager */
-    if (mgr->nodes != NULL) {
-        free(mgr->nodes);
-    }
-    if (mgr->uniqueTable != NULL) {
-        free(mgr->uniqueTable);
-    }
-    if (mgr->vars != NULL) {
-        free(mgr->vars);
-    }
-    if (mgr->varTable != NULL) {
-        free(mgr->varTable);
-    }
-    if (mgr->opCache != NULL) {
-        free(mgr->opCache);
-    }
-    if (mgr->valuePool != NULL) {
-        free(mgr->valuePool);
-    }
-    if (mgr->computedPool != NULL) {
-        free(mgr->computedPool);
-    }
-    free(mgr);
-}
-
-/**
- * bddAllocPool
- *
- * Allocate the pool of values
- *
- * Input:
- *      struct bdd *mgr
- *
- * Output:
- *      struct bdd *mgr
- *
- * Description:
- *  This function allocates the pool of temporary values for the provided BDD Manager
- *
- * Parameters:
- *      mgr: The BDD Manager
- *
- * Return (int):
- *  0 if the pool of values has been successfully allocated, -1 otherwise
- */
-int bddAllocPool(struct bdd *mgr)
+EXTERN void bddFree(struct bdd *bdd)
 {
     unsigned int idx;
-    unsigned int threadIdx;
-    unsigned int numElements;
-    double *pool0;
-    double *pool1;
-    unsigned char *comp;
 
-    /* Free the pool of values if it has been already allocated */
-    if (mgr->valuePool) {
-        free(mgr->valuePool);
+    /* Free all allocated memory of the BDD Manager */
+    if (bdd->nodes != NULL) {
+        free(bdd->nodes);
     }
-    if (mgr->computedPool) {
-        free(mgr->computedPool);
+    if (bdd->uniqueTable != NULL) {
+        free(bdd->uniqueTable);
     }
-
-    /* Try to allocate the pool of values for all BDD Nodes of the BDD */
-    numElements = mgr->numNodes * mgr->numThreads;
-    mgr->valuePool = (double *)malloc(numElements * BDD_WINDOW_SIZE * sizeof(double));
-    if (mgr->valuePool == NULL) {
-        return -1;
-    }
-    mgr->computedPool = (unsigned char *)calloc(numElements, sizeof(unsigned char));
-    if (mgr->computedPool == NULL) {
-        return -1;
-    }
-
-    /* For each Thread... */
-    for (threadIdx = 0; threadIdx < mgr->numThreads; ++threadIdx) {
-        /* For current Thread, retrieve pools for Terminal 0 (FALSE) and Terminal 1 (TRUE) BDD nodes */
-        pool0 = bddGetValues(mgr, BDD_TERMINAL_0, threadIdx);
-        pool1 = bddGetValues(mgr, BDD_TERMINAL_1, threadIdx);
-        /* For current Thread, retrieve the computed array */
-        comp = bddGetComputed(mgr, threadIdx);
-        /* Initialize pools for Terminal 0 (FALSE) and Terminal 1 (TRUE) BDD nodes */
-        for (idx = 0; idx < BDD_WINDOW_SIZE; ++idx) {
-            pool0[idx] = 0.0;
-            pool1[idx] = 1.0;
+    for (idx = 0; idx < bdd->numVars; ++idx) {
+        if (bdd->vars[idx].name != NULL) {
+            free(bdd->vars[idx].name);
         }
-        comp[BDD_TERMINAL_0] = 1;
-        comp[BDD_TERMINAL_1] = 1;
     }
-
-    return 0;
+    if (bdd->vars != NULL) {
+        free(bdd->vars);
+    }
+    if (bdd->varTable != NULL) {
+        free(bdd->varTable);
+    }
+    if (bdd->opCache != NULL) {
+        free(bdd->opCache);
+    }
+    free(bdd);
 }
 
 /**
@@ -348,12 +291,12 @@ int bddAllocPool(struct bdd *mgr)
  * Add a BDD Variable to the BDD Manager
  *
  * Input:
- *      struct bdd *mgr
- *      unsigned int varId
+ *      struct bdd *bdd
+ *      const char *name
  *      double *reliability
  *
  * Output:
- *      struct bdd *mgr
+ *      struct bdd *bdd
  *
  * Description:
  *  This function inserts, if not existing, the requested BDD Variable
@@ -361,42 +304,66 @@ int bddAllocPool(struct bdd *mgr)
  *  with the BDD Variable
  *
  * Parameters:
- *      mgr: the BDD Manager
- *      varId: the variable identifier
- *      reliability: reliability curve associated with the variable
+ *      bdd: BDD Manager
+ *      name: Variable name
+ *      reliability: Reliability curve associated with the variable
  *
  * Return (int):
  *  The non-negative index of the BDD Node associated with the BDD Variable
  *  if successful, -1 otherwise
  */
-int bddAddVar(struct bdd *mgr, unsigned int varId, double *reliability)
+EXTERN int bddAddVar(struct bdd *bdd, const char *name, double *reliability)
 {
+    unsigned int hash;
+    unsigned int newMax;
+    int curr;
     int newIdx;
+    struct bddvar *newVars;
+
+    /* Compute hash of the BDD Variable name and retrieve the first BDD Variable from the hash table */
+    hash = bddVarHash(name, bdd->varTableSize);
+    curr = bdd->varTable[hash];
 
     /* Search for the provided BDD Variable inside the current hash bucket */
-    if (mgr->varTable[varId] != -1) {
-        /* Return the BDD Node associated with the requested BDD Variable */
-        return bddGetNode(mgr, mgr->vars[mgr->varTable[varId]].index, BDD_TERMINAL_1, BDD_TERMINAL_0);
+    while (curr != -1) {
+        if (strcmp(bdd->vars[curr].name, name) == 0) {
+            /* Return the BDD Node associated with the requested BDD Variable */
+            return bddGetNode(bdd, bdd->vars[curr].index, BDD_TERMINAL_1, BDD_TERMINAL_0);
+        }
+        curr = bdd->vars[curr].next;
     }
 
     /* The requested BDD Variable is a new variable */
 
     /* Is the array of BDD Variable already full? */
-    if (mgr->numVars >= mgr->maxVars) {
-        return -1;
+    if (bdd->numVars >= bdd->maxVars) {
+        /* Compute new BDD Variables array size */
+        newMax = bdd->maxVars + BDD_VAR_MIN_SIZE;
+
+        /* Reallocate BDD Variables array */
+        newVars = realloc(bdd->vars, newMax * sizeof(struct bddvar));
+        if (newVars == NULL) {
+            return -1;
+        }
+        bdd->vars = newVars;
+        bdd->maxVars = newMax;
     }
 
     /* Get the index of the current BDD Variable */
-    newIdx = mgr->numVars++;
+    newIdx = bdd->numVars++;
     /* Populate the BDD Variable */
-    mgr->vars[newIdx].varId = varId;
-    mgr->vars[newIdx].index = newIdx;
-    mgr->vars[newIdx].reliability = reliability;
-    /* Add the current BDD Variable inside the variables table */
-    mgr->varTable[varId] = (int)newIdx;
+    bdd->vars[newIdx].name = RBD_STRDUP(name);
+    if (bdd->vars[newIdx].name == NULL) {
+        return -1;
+    }
+    bdd->vars[newIdx].index = newIdx;
+    bdd->vars[newIdx].reliability = reliability;
+    /* Chain the current BDD Variable inside the hash bucket */
+    bdd->vars[newIdx].next = bdd->varTable[hash];
+    bdd->varTable[hash] = (int)newIdx;
 
     /* Return the BDD Node associated with the requested BDD Variable */
-    return bddGetNode(mgr, newIdx, BDD_TERMINAL_1, BDD_TERMINAL_0);
+    return bddGetNode(bdd, newIdx, BDD_TERMINAL_1, BDD_TERMINAL_0);
 }
 
 /**
@@ -426,9 +393,11 @@ int bddAddVar(struct bdd *mgr, unsigned int varId, double *reliability)
  *  The non-negative index of the BDD Node associated with the IF-THEN-ELSE
  *  if successful, -1 otherwise
  */
-int bddIte(struct bdd *mgr, int i, int t, int e)
+EXTERN int bddIte(struct bdd *bdd, int i, int t, int e)
 {
-    int res, h, l;
+    int res;
+    int h;
+    int l;
     unsigned int top;
 
     /* If IF is TRUE; return THEN */
@@ -449,26 +418,166 @@ int bddIte(struct bdd *mgr, int i, int t, int e)
     }
 
     /* Search for the IF-THEN-ELSE in the BDD cache */
-    res = bddCacheLookup(mgr, i, t, e);
+    res = bddCacheLookup(bdd, i, t, e);
     if (res != -1) {
         return res;
     }
 
     /* Shannon decomposition, search for top variable */
-    top = bddFindTopVar(mgr, i, t, e);
+    top = bddFindTopVar(bdd, i, t, e);
     /* Recursively evaluate IF-THEN-ELSE on high branch */
-    h = bddIte(mgr, bddGetHigh(mgr, i, top),
-                    bddGetHigh(mgr, t, top),
-                    bddGetHigh(mgr, e, top));
+    h = bddIte(bdd, bddGetHigh(bdd, i, top),
+                    bddGetHigh(bdd, t, top),
+                    bddGetHigh(bdd, e, top));
     /* Recursively evaluate IF-THEN-ELSE on low branch */
-    l = bddIte(mgr, bddGetLow(mgr, i, top),
-                    bddGetLow(mgr, t, top),
-                    bddGetLow(mgr, e, top));
+    l = bddIte(bdd, bddGetLow(bdd, i, top),
+                    bddGetLow(bdd, t, top),
+                    bddGetLow(bdd, e, top));
 
     /* Retrieve the BDD Node associated with the IF-THEN-ELSE */
-    res = bddGetNode(mgr, top, h, l);
+    res = bddGetNode(bdd, top, h, l);
     /* Add the IF-THEN-ELSE into the BDD cache */
-    bddCacheInsert(mgr, i, t, e, res);
+    bddCacheInsert(bdd, i, t, e, res);
+
+    return res;
+}
+
+/**
+ * rbdBdd
+ *
+ * Compute reliability of a RBD system using Binary Decision Diagram (BDD)
+ *
+ * Input:
+ *      struct bdd *bdd
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a RBD system
+ *  through the usage of the Binary Decision Diagram (BDD)
+ *
+ * Parameters:
+ *      bdd: the Binary Decision Diagram (BDD)
+ *      output: this array contains the reliabilities of the RBD system computed at
+ *                      the provided time instants
+ *      numTimes: number of time instants over which the RBD shall be computed (T)
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
+{
+    int res;
+#if CPU_SMP != 0                                /* Under SMP conditional compiling */
+    unsigned int numCores;
+    unsigned int idx;
+    struct rbdBddData *bddData;
+    void *threadHandles;
+#else                                           /* Under single processor-single thread conditional compiling */
+    struct rbdBddData bddData[1];
+#endif /* CPU_SMP */
+
+#if CPU_SMP != 0                                /* Under SMP conditional compiling */
+    /* Compute the number of used cores given the number of times */
+    numCores = computeNumCores(numTimes);
+#endif /* CPU_SMP */
+
+    res = 0;
+
+#if CPU_SMP != 0                                /* Under SMP conditional compiling */
+    /* Allocate RBD BDD Data array for BDD Evaluation, return -1 in case of allocation failure */
+    bddData = (struct rbdBddData *)calloc(numCores, sizeof(struct rbdBddData));
+    if (bddData == NULL) {
+        return -1;
+    }
+
+    /* For each available core... */
+    for (idx = 0; idx < numCores; ++idx) {
+        /* Prepare RBD BDD Data structure */
+        bddData[idx].batchIdx = idx;
+        bddData[idx].numCores = numCores;
+        bddData[idx].output = output;
+        bddData[idx].numTimes = numTimes;
+        bddData[idx].bdd = bdd;
+
+        /* Allocate, for each available core, the pool of values */
+        if (bddAllocPool(&bddData[idx]) < 0) {
+            res = -1;
+            break;
+        }
+    }
+
+    /* Is the allocation of the pools of values failed? */
+    if (res < 0) {
+        /* For each available core... */
+        for (idx = 0; idx < numCores; ++idx) {
+            /* Ensure that the pool of values is correctly freed */
+            bddFreePool(&bddData[idx]);
+        }
+        return -1;
+    }
+#else
+    /* Prepare RBD BDD Data structure */
+    RBD_MEMSET(&bddData[0], 0, sizeof(bddData));
+    bddData[0].batchIdx = 0;
+    bddData[0].numCores = 1;
+    bddData[0].output = output;
+    bddData[0].numTimes = numTimes;
+    bddData[0].bdd = bdd;
+
+    /* Allocate, for each available core, the pool of values */
+    if (bddAllocPool(&bddData[0]) < 0) {
+        res = -1;
+    }
+
+    /* Is the allocation of the pools of values failed? */
+    if (res < 0) {
+        /* Ensure that the pool of values is correctly freed */
+        bddFreePool(&bddData[0]);
+        return -1;
+    }
+#endif
+
+#if CPU_SMP != 0                                /* Under SMP conditional compiling */
+    /* Is number of used cores greater than 1? */
+    if (numCores > 1) {
+        /* Allocate Thread ID array, return -1 in case of allocation failure */
+        threadHandles = allocateThreadHandles(numCores - 1);
+        if (threadHandles == NULL) {
+            free(bddData);
+            return -1;
+        }
+
+        /* For each available core... */
+        for (idx = 1; idx < numCores; ++idx) {
+            /* Create the RBD BDD Worker thread */
+            if (createThread(threadHandles, idx - 1, &rbdBddWorker, &bddData[idx]) < 0) {
+                res = -1;
+            }
+        }
+
+        /* Directly invoke the RBD BDD Worker */
+        (void)rbdBddWorker(&bddData[0]);
+
+        /* Wait for created threads completion */
+        for(idx = 1; idx < numCores; ++idx) {
+            waitThread(threadHandles, idx - 1);
+        }
+        /* Free Thread ID array */
+        free(threadHandles);
+    }
+    else {
+#endif /* CPU_SMP */
+        /* Directly invoke the RBD BDD Worker */
+        (void)rbdBddWorker(&bddData[0]);
+#if CPU_SMP != 0                                /* Under SMP conditional compiling */
+    }
+
+    /* Free RBD BDD Data structure array */
+    free(bddData);
+#endif /* CPU_SMP */
 
     return res;
 }
@@ -665,6 +774,41 @@ static unsigned int bddNodeHash(unsigned int var, int high, int low, unsigned in
 }
 
 /**
+ * bddVarHash
+ *
+ * Compute the hash function for the BDD Variable name
+ *
+ * Input:
+ *      const char *str
+ *      unsigned int size
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the hash function for the provided BDD Variable name.
+ *  The hash function used if FNV-1a (Fowler-Noll-Vo)
+ *
+ * Parameters:
+ *      str: Variable name
+ *      size: Size of the hash table
+ *
+ * Return (unsigned int):
+ *  The result of the FNV-1a hash function
+ */
+static unsigned int bddVarHash(const char *str, unsigned int size)
+{
+    unsigned int hash;
+
+    hash= 0x811c9dc5;
+    while (*str != '\0') {
+        hash ^= (unsigned char)*str++;
+        hash *= 0x01000193;
+    }
+    return hash & (size - 1);
+}
+
+/**
  * bddIteHash
  *
  * Compute the hash function for the BDD IF-THEN-ELSE function
@@ -782,4 +926,85 @@ static void bddCacheInsert(struct bdd *mgr, int i, int t, int e, int res)
     mgr->opCache[hash].t = t;
     mgr->opCache[hash].e = e;
     mgr->opCache[hash].res = res;
+}
+
+/**
+ * bddAllocPool
+ *
+ * Allocate the pool of values
+ *
+ * Input:
+ *      struct rbdBddData *data
+ *
+ * Output:
+ *      struct rbdBddData *data
+ *
+ * Description:
+ *  This function allocates the pool of temporary values for the provided RBD BDD Data
+ *
+ * Parameters:
+ *      data: The RBD BDD Data
+ *
+ * Return (int):
+ *  0 if the pool of values has been successfully allocated, -1 otherwise
+ */
+static int bddAllocPool(struct rbdBddData *data)
+{
+    unsigned int idx;
+    double *pool0;
+    double *pool1;
+
+    /* Free the pool of values if it has been already allocated */
+    bddFreePool(data);
+
+    /* Try to allocate the pool of values for all BDD Nodes of the BDD */
+    data->valuePool = (double *)malloc(data->bdd->numNodes * BDD_WINDOW_SIZE * sizeof(double));
+    if (data->valuePool == NULL) {
+        return -1;
+    }
+    data->computedPool = (unsigned char *)calloc(data->bdd->numNodes, sizeof(unsigned char));
+    if (data->computedPool == NULL) {
+        return -1;
+    }
+
+    /* Retrieve pools for Terminal 0 (FALSE) and Terminal 1 (TRUE) BDD nodes */
+    pool0 = bddGetValues(data, BDD_TERMINAL_0);
+    pool1 = bddGetValues(data, BDD_TERMINAL_1);
+    /* Initialize pools for Terminal 0 (FALSE) and Terminal 1 (TRUE) BDD nodes */
+    for (idx = 0; idx < BDD_WINDOW_SIZE; ++idx) {
+        pool0[idx] = 0.0;
+        pool1[idx] = 1.0;
+    }
+    data->computedPool[BDD_TERMINAL_0] = 1;
+    data->computedPool[BDD_TERMINAL_1] = 1;
+
+    return 0;
+}
+
+/**
+ * bddFreePool
+ *
+ * Free the pool of values
+ *
+ * Input:
+ *      struct rbdBddData *data
+ *
+ * Output:
+ *      struct rbdBddData *data
+ *
+ * Description:
+ *  This function frees the pool of temporary values for the provided RBD BDD Data
+ *
+ * Parameters:
+ *      data: The RBD BDD Data
+ */
+static void bddFreePool(struct rbdBddData *data)
+{
+    /* Free the pool of values if it has been already allocated */
+    if (data->valuePool) {
+        free(data->valuePool);
+    }
+    if (data->computedPool) {
+        free(data->computedPool);
+    }
 }

@@ -85,6 +85,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdSeriesGenericWorkerRvv(struct rbdSeri
     return NULL;
 }
 
+
 /**
  * rbdSeriesIdenticalWorkerRvv
  *

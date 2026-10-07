@@ -22,9 +22,25 @@
 
 #include "generic/rbd_internal_generic.h"
 
-#include "generic/bdddata.h"
-#include "generic/binomial.h"
 #include "koon.h"
+
+#include "bdd.h"
+#include "generic/binomial.h"
+
+#include <stdio.h>
+
+
+#define KOON_COMPONENT_NAME_SIZE        4               /* Size, in bytes, of the component name */
+
+
+struct koonToBdd
+{
+    struct bdd *bdd;                                    /* The BDD Manager */
+    int *cache;                                         /* The cache used to efficiently build the BDD */
+    double *reliabilities;                              /* The input reliabilities of all components */
+    unsigned char minComponents;                        /* Minimum number of components required by KooN RBD system (K) */
+    unsigned int numTimes;                              /* Number of time instants to compute T */
+};
 
 
 /**
@@ -297,11 +313,11 @@ static const unsigned char rbdKoonGenericBddRange[256][2] =
 
 static int rbdKooNGenericShannon(double *reliabilities, double *output, unsigned char numComponents, unsigned char minComponents, unsigned int numTimes);
 static int rbdKooNGenericBdd(double *reliabilities, double *output, unsigned char numComponents, unsigned char minComponents, unsigned int numTimes);
-static int buildBddKooNGeneric(struct rbdKooNBddData *data, int *buildCache, double *reliabilities, unsigned char k, unsigned char n);
-
+static int buildBddKooNGeneric(struct koonToBdd *koonToBdd, unsigned char k, unsigned char n);
 static int rbdKooNIdenticalBinomial(double *reliabilities, double *output, unsigned char numComponents, unsigned char minComponents, unsigned int numTimes, unsigned char bComputeUnreliability, unsigned long long *nCi);
 static int rbdKooNIdenticalBdd(double *reliabilities, double *output, unsigned char numComponents, unsigned char minComponents, unsigned int numTimes);
-static int buildBddKooNIdentical(struct rbdKooNBddData *data, int *buildCache, double *reliabilities, unsigned char k, unsigned char n);
+static int buildBddKooNIdentical(struct koonToBdd *koonToBdd, unsigned char k, unsigned char n);
+
 
 /**
  * rbdKooNGeneric
@@ -656,134 +672,50 @@ static int rbdKooNGenericShannon(double *reliabilities, double *output, unsigned
  */
 static int rbdKooNGenericBdd(double *reliabilities, double *output, unsigned char numComponents, unsigned char minComponents, unsigned int numTimes)
 {
+    struct koonToBdd koonToBdd;
     int res;
-    struct bdd *bddmgr;
-    unsigned int numCores;
-    int root;
     unsigned int cacheSize;
-    int *buildCache;
     unsigned int idx;
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    struct rbdKooNBddData *koonData;
-    void *threadHandles;
-#else                                           /* Under single processor-single thread conditional compiling */
-    struct rbdKooNBddData koonData[1];
-#endif /* CPU_SMP */
-
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    /* Compute the number of used cores given the number of times */
-    numCores = computeNumCores(numTimes);
-#else
-    numCores = 1;
-#endif /* CPU_SMP */
+    int root;
 
     res = 0;
 
     /* Initialize the BDD Manager */
-    bddmgr = bddInit(numCores);
-    if (bddmgr == NULL) {
+    koonToBdd.bdd = bddInit(0, 0);
+    if (koonToBdd.bdd == NULL) {
         return -1;
     }
 
     /* Allocate cache used to build the KooN BDD */
     cacheSize = (numComponents + 1) * (minComponents + 1);
-    buildCache = (int *)malloc(cacheSize * sizeof(int));
-    if (buildCache == NULL) {
-        bddFree(bddmgr);
+    koonToBdd.cache = (int *)malloc(cacheSize * sizeof(int));
+    if (koonToBdd.cache == NULL) {
+        bddFree(koonToBdd.bdd);
         return -1;
     }
     for (idx = 0; idx < cacheSize; ++idx) {
-        buildCache[idx] = -1;
+        koonToBdd.cache[idx] = -1;
     }
-
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    /* Allocate generic KooN RBD data array for BDD Evaluation, return -1 in case of allocation failure */
-    koonData = (struct rbdKooNBddData *)malloc(sizeof(struct rbdKooNBddData) * numCores);
-    if (koonData == NULL) {
-        bddFree(bddmgr);
-        free(buildCache);
-        return -1;
-    }
-
-    /* For each available core... */
-    for (idx = 0; idx < numCores; ++idx) {
-        /* Prepare generic KooN RBD koonData structure */
-        koonData[idx].batchIdx = idx;
-        koonData[idx].numCores = numCores;
-        koonData[idx].output = output;
-        koonData[idx].numComponents = numComponents;
-        koonData[idx].minComponents = minComponents;
-        koonData[idx].numTimes = numTimes;
-        koonData[idx].bddmgr = bddmgr;
-    }
-#else
-    /* Prepare generic KooN RBD koonData structure */
-    koonData[0].batchIdx = 0;
-    koonData[0].numCores = 1;
-    koonData[0].output = output;
-    koonData[0].numComponents = numComponents;
-    koonData[0].minComponents = minComponents;
-    koonData[0].numTimes = numTimes;
-    koonData[0].bddmgr = bddmgr;
-#endif
 
     /* Build the BDD Manager associated with the give KooN RBD Block */
-    root = buildBddKooNGeneric(&koonData[0], buildCache, reliabilities, minComponents, numComponents);
+    koonToBdd.minComponents = minComponents;
+    koonToBdd.numTimes = numTimes;
+    koonToBdd.reliabilities = reliabilities;
+    root = buildBddKooNGeneric(&koonToBdd, minComponents, numComponents);
     if (root < 0) {
-        bddFree(bddmgr);
-        free(buildCache);
+        bddFree(koonToBdd.bdd);
+        free(koonToBdd.cache);
         return -1;
     }
-    free(buildCache);
-    bddmgr->root = root;
+    free(koonToBdd.cache);
+    koonToBdd.bdd->root = root;
 
-    /* Allocate the BDD Pool for BDD fast evaluation */
-    if (bddAllocPool(bddmgr) < 0) {
-        bddFree(bddmgr);
-        return -1;
+    if (rbdBdd(koonToBdd.bdd, output, numTimes) < 0) {
+        res = -1;
     }
-
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    /* Is number of used cores greater than 1? */
-    if (numCores > 1) {
-        /* Allocate Thread ID array, return -1 in case of allocation failure */
-        threadHandles = allocateThreadHandles(numCores - 1);
-        if (threadHandles == NULL) {
-            free(koonData);
-            return -1;
-        }
-
-        /* For each available core... */
-        for (idx = 1; idx < numCores; ++idx) {
-            /* Create the generic KooN RBD Worker thread */
-            if (createThread(threadHandles, idx - 1, &rbdKooNBddWorker, &koonData[idx]) < 0) {
-                res = -1;
-            }
-        }
-
-        /* Directly invoke the KooN RBD Worker */
-        (void)rbdKooNBddWorker(&koonData[0]);
-
-        /* Wait for created threads completion */
-        for(idx = 1; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1);
-        }
-        /* Free Thread ID array */
-        free(threadHandles);
-    }
-    else {
-#endif /* CPU_SMP */
-        /* Directly invoke the KooN RBD Worker */
-        (void)rbdKooNBddWorker(&koonData[0]);
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    }
-
-    /* Free generic KooN RBD koonData array */
-    free(koonData);
-#endif /* CPU_SMP */
 
     /* Release the BDD */
-    bddFree(bddmgr);
+    bddFree(koonToBdd.bdd);
 
     return res;
 }
@@ -794,36 +726,33 @@ static int rbdKooNGenericBdd(double *reliabilities, double *output, unsigned cha
  * Recursively build the RBD BDD from the RBD DAG node of a KooN Generic block
  *
  * Input:
- *      struct rbdKooNBddData *data
- *      int *buildCache
- *      double *reliabilities
+ *      struct koonToBdd *koonToBdd
  *      unsigned char k
  *      unsigned char n
  *
  * Output:
- *      struct rbdKooNBddData *data
- *      int *buildCache
+ *      struct koonToBdd *koonToBdd
  *
  * Description:
  *  This recursive function builds the BDD representing the provided RBD KooN Generic block.
  *  KOON(A, B, C, K) = ITE(C, KOON(A, B, K-1), ITE(A, B, K))
  *
  * Parameters:
- *      data: Generic KooN for BDD Evaluation RBD data structure
- *      buildCache: temporary cache used to efficiently build the BDD
- *      reliabilities: matrix of reliabilities of KooN RBD system
+ *      koonToBdd: the data structure used to convert a KooN RBD system into a BDD Manager
  *      k: minimum number of components required by KooN RBD system (K)
  *      n: number of components in KooN RBD system (N)
  *
  * Return (int):
  *  the BDD Node identifier if the provided RBD DAG Node has been converted successfully, -1 otherwise
  */
-static int buildBddKooNGeneric(struct rbdKooNBddData *data, int *buildCache, double *reliabilities, unsigned char k, unsigned char n)
+static int buildBddKooNGeneric(struct koonToBdd *koonToBdd, unsigned char k, unsigned char n)
 {
-    int high, low;
+    int high;
+    int low;
     int childId;
     int cacheIdx;
     int res;
+    char name[KOON_COMPONENT_NAME_SIZE];
 
     /* If K is 0, the KooN is working */
     if (k == 0) {
@@ -835,34 +764,37 @@ static int buildBddKooNGeneric(struct rbdKooNBddData *data, int *buildCache, dou
     }
 
     /* Check if the current BDD Node is already contained in the KooN BDD build cache */
-    cacheIdx = n * (data->minComponents + 1) + k;
-    if (buildCache[cacheIdx] != -1) {
-        return buildCache[cacheIdx];
+    cacheIdx = n * (koonToBdd->minComponents + 1) + k;
+    if (koonToBdd->cache[cacheIdx] != -1) {
+        return koonToBdd->cache[cacheIdx];
     }
 
     /* Decrement N */
     --n;
 
+    /* Retrieve the (virtual) name of the current pivot component */
+    (void)snprintf(&name[0], KOON_COMPONENT_NAME_SIZE, "%0*hhu", KOON_COMPONENT_NAME_SIZE - 1, n);
+
     /* Add the current component to the BDD Variables */
-    childId = bddAddVar(data->bddmgr, n, &reliabilities[n * data->numTimes]);
+    childId = bddAddVar(koonToBdd->bdd, name, &koonToBdd->reliabilities[n * koonToBdd->numTimes]);
     if (childId < 0) {
         return -1;
     }
 
     /* If the last child is working, recursively analyze a (K-1)oo(N-1) */
-    high = buildBddKooNGeneric(data, buildCache, reliabilities, k -1, n);
+    high = buildBddKooNGeneric(koonToBdd, k -1, n);
     if (high < 0) {
         return -1;
     }
     /* If the last child is failed, recursively analyze a Koo(N-1) */
-    low  = buildBddKooNGeneric(data, buildCache, reliabilities, k, n);
+    low  = buildBddKooNGeneric(koonToBdd, k, n);
     if (low < 0) {
         return -1;
     }
 
     /* Return the KooN conditioned on the last child */
-    res = bddIte(data->bddmgr, childId, high, low);
-    buildCache[cacheIdx] = res;
+    res = bddIte(koonToBdd->bdd, childId, high, low);
+    koonToBdd->cache[cacheIdx] = res;
     return res;
 }
 
@@ -1030,134 +962,50 @@ static int rbdKooNIdenticalBinomial(double *reliabilities, double *output, unsig
  */
 static int rbdKooNIdenticalBdd(double *reliabilities, double *output, unsigned char numComponents, unsigned char minComponents, unsigned int numTimes)
 {
+    struct koonToBdd koonToBdd;
     int res;
-    struct bdd *bddmgr;
-    unsigned int numCores;
-    int root;
     unsigned int cacheSize;
-    int *buildCache;
     unsigned int idx;
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    struct rbdKooNBddData *koonData;
-    void *threadHandles;
-#else                                           /* Under single processor-single thread conditional compiling */
-    struct rbdKooNBddData koonData[1];
-#endif /* CPU_SMP */
-
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    /* Compute the number of used cores given the number of times */
-    numCores = computeNumCores(numTimes);
-#else
-    numCores = 1;
-#endif /* CPU_SMP */
+    int root;
 
     res = 0;
 
     /* Initialize the BDD Manager */
-    bddmgr = bddInit(numCores);
-    if (bddmgr == NULL) {
+    koonToBdd.bdd = bddInit(0, 0);
+    if (koonToBdd.bdd == NULL) {
         return -1;
     }
 
     /* Allocate cache used to build the KooN BDD */
     cacheSize = (numComponents + 1) * (minComponents + 1);
-    buildCache = (int *)malloc(cacheSize * sizeof(int));
-    if (buildCache == NULL) {
-        bddFree(bddmgr);
+    koonToBdd.cache = (int *)malloc(cacheSize * sizeof(int));
+    if (koonToBdd.cache == NULL) {
+        bddFree(koonToBdd.bdd);
         return -1;
     }
     for (idx = 0; idx < cacheSize; ++idx) {
-        buildCache[idx] = -1;
+        koonToBdd.cache[idx] = -1;
     }
-
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    /* Allocate generic KooN RBD data array for BDD Evaluation, return -1 in case of allocation failure */
-    koonData = (struct rbdKooNBddData *)malloc(sizeof(struct rbdKooNBddData) * numCores);
-    if (koonData == NULL) {
-        bddFree(bddmgr);
-        free(buildCache);
-        return -1;
-    }
-
-    /* For each available core... */
-    for (idx = 0; idx < numCores; ++idx) {
-        /* Prepare generic KooN RBD koonData structure */
-        koonData[idx].batchIdx = idx;
-        koonData[idx].numCores = numCores;
-        koonData[idx].output = output;
-        koonData[idx].numComponents = numComponents;
-        koonData[idx].minComponents = minComponents;
-        koonData[idx].numTimes = numTimes;
-        koonData[idx].bddmgr = bddmgr;
-    }
-#else
-    /* Prepare generic KooN RBD koonData structure */
-    koonData[0].batchIdx = 0;
-    koonData[0].numCores = 1;
-    koonData[0].output = output;
-    koonData[0].numComponents = numComponents;
-    koonData[0].minComponents = minComponents;
-    koonData[0].numTimes = numTimes;
-    koonData[0].bddmgr = bddmgr;
-#endif
 
     /* Build the BDD Manager associated with the give KooN RBD Block */
-    root = buildBddKooNIdentical(&koonData[0], buildCache, reliabilities, minComponents, numComponents);
+    koonToBdd.minComponents = minComponents;
+    koonToBdd.numTimes = numTimes;
+    koonToBdd.reliabilities = reliabilities;
+    root = buildBddKooNIdentical(&koonToBdd, minComponents, numComponents);
     if (root < 0) {
-        bddFree(bddmgr);
-        free(buildCache);
+        bddFree(koonToBdd.bdd);
+        free(koonToBdd.cache);
         return -1;
     }
-    free(buildCache);
-    bddmgr->root = root;
+    free(koonToBdd.cache);
+    koonToBdd.bdd->root = root;
 
-    /* Allocate the BDD Pool for BDD fast evaluation */
-    if (bddAllocPool(bddmgr) < 0) {
-        bddFree(bddmgr);
-        return -1;
+    if (rbdBdd(koonToBdd.bdd, output, numTimes) < 0) {
+        res = -1;
     }
-
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    /* Is number of used cores greater than 1? */
-    if (numCores > 1) {
-        /* Allocate Thread ID array, return -1 in case of allocation failure */
-        threadHandles = allocateThreadHandles(numCores - 1);
-        if (threadHandles == NULL) {
-            free(koonData);
-            return -1;
-        }
-
-        /* For each available core... */
-        for (idx = 1; idx < numCores; ++idx) {
-            /* Create the generic KooN RBD Worker thread */
-            if (createThread(threadHandles, idx - 1, &rbdKooNBddWorker, &koonData[idx]) < 0) {
-                res = -1;
-            }
-        }
-
-        /* Directly invoke the KooN RBD Worker */
-        (void)rbdKooNBddWorker(&koonData[0]);
-
-        /* Wait for created threads completion */
-        for(idx = 1; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1);
-        }
-        /* Free Thread ID array */
-        free(threadHandles);
-    }
-    else {
-#endif /* CPU_SMP */
-        /* Directly invoke the KooN RBD Worker */
-        (void)rbdKooNBddWorker(&koonData[0]);
-#if CPU_SMP != 0                                /* Under SMP conditional compiling */
-    }
-
-    /* Free generic KooN RBD koonData array */
-    free(koonData);
-#endif /* CPU_SMP */
 
     /* Release the BDD */
-    bddFree(bddmgr);
+    bddFree(koonToBdd.bdd);
 
     return res;
 }
@@ -1168,36 +1016,33 @@ static int rbdKooNIdenticalBdd(double *reliabilities, double *output, unsigned c
  * Recursively build the RBD BDD from the RBD DAG node of a KooN Identical block
  *
  * Input:
- *      struct rbdKooNBddData *data
- *      int *buildCache
- *      double *reliabilities
+ *      struct koonToBdd *koonToBdd
  *      unsigned char k
  *      unsigned char n
  *
  * Output:
- *      struct rbdKooNBddData *data
- *      int *buildCache
+ *      struct koonToBdd *koonToBdd
  *
  * Description:
  *  This recursive function builds the BDD representing the provided RBD KooN Identical block.
  *  KOON(A, B, C, K) = ITE(C, KOON(A, B, K-1), ITE(A, B, K))
  *
  * Parameters:
- *      data: Generic KooN for BDD Evaluation RBD data structure
- *      buildCache: temporary cache used to efficiently build the BDD
- *      reliabilities: array of reliabilities of KooN RBD system
+ *      koonToBdd: the data structure used to convert a KooN RBD system into a BDD Manager
  *      k: minimum number of components required by KooN RBD system (K)
  *      n: number of components in KooN RBD system (N)
  *
  * Return (int):
  *  the BDD Node identifier if the provided RBD DAG Node has been converted successfully, -1 otherwise
  */
-static int buildBddKooNIdentical(struct rbdKooNBddData *data, int *buildCache, double *reliabilities, unsigned char k, unsigned char n)
+static int buildBddKooNIdentical(struct koonToBdd *koonToBdd, unsigned char k, unsigned char n)
 {
-    int high, low;
+    int high;
+    int low;
     int childId;
     int cacheIdx;
     int res;
+    char name[KOON_COMPONENT_NAME_SIZE];
 
     /* If K is 0, the KooN is working */
     if (k == 0) {
@@ -1209,33 +1054,36 @@ static int buildBddKooNIdentical(struct rbdKooNBddData *data, int *buildCache, d
     }
 
     /* Check if the current BDD Node is already contained in the KooN BDD build cache */
-    cacheIdx = n * (data->minComponents + 1) + k;
-    if (buildCache[cacheIdx] != -1) {
-        return buildCache[cacheIdx];
+    cacheIdx = n * (koonToBdd->minComponents + 1) + k;
+    if (koonToBdd->cache[cacheIdx] != -1) {
+        return koonToBdd->cache[cacheIdx];
     }
 
     /* Decrement N */
     --n;
 
+    /* Retrieve the (virtual) name of the current pivot component */
+    (void)snprintf(&name[0], KOON_COMPONENT_NAME_SIZE, "%0*hhu", KOON_COMPONENT_NAME_SIZE - 1, n);
+
     /* Add the current component to the BDD Variables */
-    childId = bddAddVar(data->bddmgr, n, reliabilities);
+    childId = bddAddVar(koonToBdd->bdd, name, koonToBdd->reliabilities);
     if (childId < 0) {
         return -1;
     }
 
     /* If the last child is working, recursively analyze a (K-1)oo(N-1) */
-    high = buildBddKooNIdentical(data, buildCache, reliabilities, k -1, n);
+    high = buildBddKooNIdentical(koonToBdd, k -1, n);
     if (high < 0) {
         return -1;
     }
     /* If the last child is failed, recursively analyze a Koo(N-1) */
-    low  = buildBddKooNIdentical(data, buildCache, reliabilities, k, n);
+    low  = buildBddKooNIdentical(koonToBdd, k, n);
     if (low < 0) {
         return -1;
     }
 
     /* Return the KooN conditioned on the last child */
-    res = bddIte(data->bddmgr, childId, high, low);
-    buildCache[cacheIdx] = res;
+    res = bddIte(koonToBdd->bdd, childId, high, low);
+    koonToBdd->cache[cacheIdx] = res;
     return res;
 }

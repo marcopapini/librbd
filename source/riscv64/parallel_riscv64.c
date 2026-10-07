@@ -100,4 +100,5 @@ HIDDEN void *rbdParallelIdenticalWorker(void *arg)
     return rbdParallelIdenticalWorkerNoarch(data);
 }
 
+
 #endif /* defined(ARCH_RISCV64) && CPU_ENABLE_SIMD != 0 */

@@ -139,6 +139,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerVsx(struct rbdBridgeData *data)
     return NULL;
 }
 
+
 /**
  * rbdBridgeGenericStepV2dVsx
  *

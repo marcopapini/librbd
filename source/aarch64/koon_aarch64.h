@@ -31,14 +31,14 @@
 /* Platform-specific functions for AArch64 NEON instruction set */
 void *rbdKooNFillWorkerNeon(struct rbdKooNFillData *data);
 void *rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *data);
-void *rbdKooNBddWorkerNeon(struct rbdKooNBddData *data);
 void *rbdKooNIdenticalWorkerNeon(struct rbdKooNIdenticalData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
+#if !defined(COMPILER_VS)
 void *rbdKooNFillWorkerSve(struct rbdKooNFillData *data);
 void *rbdKooNGenericShannonWorkerSve(struct rbdKooNGenericShannonData *data);
-void *rbdKooNBddWorkerSve(struct rbdKooNBddData *data);
 void *rbdKooNIdenticalWorkerSve(struct rbdKooNIdenticalData *data);
+#endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 
 

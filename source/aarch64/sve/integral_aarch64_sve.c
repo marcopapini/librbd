@@ -23,11 +23,11 @@
 #include "../../generic/rbd_internal_generic.h"
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
+#if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../integral_aarch64.h"
 
 
-#if !defined(COMPILER_VS)
 /**
  * rbdIntegralColdStandbyVNdSve
  *
@@ -388,7 +388,7 @@ HIDDEN FUNCTION_TARGET("+sve") svfloat64_t rbdIntegralHotStandbyVNdSve(svbool_t 
 
     return vNdSum;
 }
+
+
 #endif /* !defined(COMPILER_VS) */
-
-
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */

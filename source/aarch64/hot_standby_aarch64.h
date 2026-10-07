@@ -32,7 +32,9 @@
 void *rbdHotStandbyWorkerNeon(struct rbdHotStandbyData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
+#if !defined(COMPILER_VS)
 void *rbdHotStandbyWorkerSve(struct rbdHotStandbyData *data);
+#endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 
 

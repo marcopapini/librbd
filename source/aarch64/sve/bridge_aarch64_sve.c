@@ -23,14 +23,13 @@
 #include "../../generic/rbd_internal_generic.h"
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
+#if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../bridge_aarch64.h"
 
 
-#if !defined(COMPILER_VS)
 static void rbdBridgeGenericStepVNdSve(svbool_t pg, struct rbdBridgeData *data, unsigned int time);
 static void rbdBridgeIdenticalStepVNdSve(svbool_t pg, struct rbdBridgeData *data, unsigned int time);
-#endif /* !defined(COMPILER_VS) */
 
 
 /**
@@ -56,7 +55,6 @@ static void rbdBridgeIdenticalStepVNdSve(svbool_t pg, struct rbdBridgeData *data
  */
 HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeGenericWorkerSve(struct rbdBridgeData *data)
 {
-#if !defined(COMPILER_VS)
     unsigned int batchSize;
     unsigned int time;
     unsigned int vectorSize;
@@ -85,7 +83,6 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeGenericWorkerSve(struct rbdBridgeD
         /* Increment current time instant */
         time += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 
     return NULL;
 }
@@ -113,7 +110,6 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeGenericWorkerSve(struct rbdBridgeD
  */
 HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeIdenticalWorkerSve(struct rbdBridgeData *data)
 {
-#if !defined(COMPILER_VS)
     unsigned int batchSize;
     unsigned int time;
     unsigned int vectorSize;
@@ -142,12 +138,11 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeIdenticalWorkerSve(struct rbdBridg
         /* Increment current time instant */
         time += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 
     return NULL;
 }
 
-#if !defined(COMPILER_VS)
+
 /**
  * rbdBridgeGenericStepVNdSve
  *
@@ -261,7 +256,7 @@ static FUNCTION_TARGET("+sve") void rbdBridgeIdenticalStepVNdSve(svbool_t pg, st
     /* Cap the computed reliability and set it into output array */
     svst1(pg, &data->output[time], capReliabilityVNdSve(pg, vNdRes));
 }
+
+
 #endif /* !defined(COMPILER_VS) */
-
-
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */

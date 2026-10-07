@@ -61,4 +61,5 @@ HIDDEN void rbdFailureDensityWorker(double *reliability, double *failureDensity,
     rbdFailureDensityWorkerNoarch(reliability, failureDensity, numTimes, deltaT);
 }
 
+
 #endif /* defined(ARCH_RISCV64) && CPU_ENABLE_SIMD != 0 */

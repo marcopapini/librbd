@@ -81,6 +81,7 @@ HIDDEN void *rbdColdStandbyWorkerNeon(struct rbdColdStandbyData *data)
     return NULL;
 }
 
+
 /**
  * rbdColdStandbyStepV2dNeon
  *

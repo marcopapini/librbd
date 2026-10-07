@@ -149,6 +149,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdSeriesIdenticalWorkerAvx512f(struct r
     return NULL;
 }
 
+
 /**
  * rbdSeriesGenericStepVNdAvx512f
  *

@@ -33,8 +33,10 @@ void *rbdSeriesGenericWorkerNeon(struct rbdSeriesData *data);
 void *rbdSeriesIdenticalWorkerNeon(struct rbdSeriesData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
+#if !defined(COMPILER_VS)
 void *rbdSeriesGenericWorkerSve(struct rbdSeriesData *data);
 void *rbdSeriesIdenticalWorkerSve(struct rbdSeriesData *data);
+#endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 
 

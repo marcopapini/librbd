@@ -29,11 +29,9 @@
 
 
 static void rbdKooNGenericShannonVNdAvx512f(__mmask8 mask, struct rbdKooNGenericShannonData *data, unsigned int time);
-static void rbdKooNBddStepVNdAvx512f(__mmask8 mask, double *r, double *h, double *l, double *o);
 static void rbdKooNIdenticalSuccessStepVNdAvx512f(__mmask8 mask, struct rbdKooNIdenticalData *data, unsigned int time);
 static void rbdKooNIdenticalFailStepVNdAvx512f(__mmask8 mask, struct rbdKooNIdenticalData *data, unsigned int time);
 static __m512d rbdKooNGenericShannonStepVNdAvx512f(__mmask8 mask, struct rbdKooNGenericShannonData *data, unsigned int time, unsigned char n, unsigned char k);
-static double *rbdKooNBddAvx512f(struct rbdKooNBddData *data, int nodeIdx, unsigned int timeStart, unsigned int numSteps);
 
 
 /**
@@ -130,62 +128,6 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNGenericShannonWorkerAvx512f(struc
         mask = (__mmask8)_cvtu32_mask16((1U << (data->numTimes - time)) - 1);
         /* Recursively compute reliability of KooN RBD at current time instant */
         rbdKooNGenericShannonVNdAvx512f(mask, data, time);
-    }
-
-    return NULL;
-}
-
-/**
- * rbdKooNBddWorkerAvx512f
- *
- * Generic KooN RBD Worker function exploiting BDD Evaluation with amd64 AVX512F instruction set
- *
- * Input:
- *      struct rbdKooNBddData *data
- *
- * Output:
- *      None
- *
- * Description:
- *  This function implements the generic KooN RBD Worker exploiting BDD Evaluation using
- *  amd64 AVX512F instruction set.
- *  It is responsible to compute the reliabilities over a given batch of a generic KooN RBD system
- *
- * Parameters:
- *      data: Generic KooN for BDD Evaluation RBD data structure
- *
- * Return (void *):
- *  NULL
- */
-HIDDEN void *rbdKooNBddWorkerAvx512f(struct rbdKooNBddData *data)
-{
-    unsigned int time;
-    unsigned int steps;
-    unsigned char *computedPool;
-    double *reliability;
-
-    /* Retrieve first time instant to be processed by worker */
-    time = data->batchIdx * BDD_WINDOW_SIZE;
-
-    /* Retrieve the current computed pool */
-    computedPool = bddGetComputed(data->bddmgr, data->batchIdx);
-
-    /* For each time batch to be processed... */
-    while (time < data->numTimes) {
-        /* Compute the number of time instants processed during current batch */
-        steps = u32min(data->numTimes - time, BDD_WINDOW_SIZE);
-        /* Reset that all BDD Nodes (excluding the terminal nodes) are already evaluated */
-        memset(&computedPool[BDD_NUM_TERMINAL], 0,
-               (data->bddmgr->numNodes - BDD_NUM_TERMINAL) * sizeof(unsigned char));
-        /* Recursively compute reliability of KooN RBD at current batch */
-        if (rbdKooNBddAvx512f(data, data->bddmgr->root, time, steps) == NULL) {
-            return NULL;
-        }
-        /* Copy reliability computed with BDD to output */
-        reliability = bddGetValues(data->bddmgr, data->bddmgr->root, data->batchIdx);
-        memcpy(&data->output[time], reliability, steps * sizeof(double));
-        /* Increment current time batch */
-        time += (data->numCores * BDD_WINDOW_SIZE);
     }
 
     return NULL;
@@ -301,6 +243,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNIdenticalWorkerAvx512f(struct rbd
     return NULL;
 }
 
+
 /**
  * rbdKooNGenericShannonVNdAvx512f
  *
@@ -334,50 +277,6 @@ static FUNCTION_TARGET("avx512f") void rbdKooNGenericShannonVNdAvx512f(__mmask8 
     vNdRes = rbdKooNGenericShannonStepVNdAvx512f(mask, data, time, data->numComponents, data->minComponents);
     /* Cap the computed reliability and set it into output array */
     _mm512_mask_storeu_pd(&data->output[time], mask, capReliabilityVNdAvx512f(mask, vNdRes));
-}
-
-/**
- * rbdKooNBddStepVNdAvx512f
- *
- * Compute the Reliability value for a BDD Node with amd64 AVX512F 512bit
- *
- * Input:
- *      __mmask8 mask
- *      double *r
- *      double *h
- *      double *l
- *
- * Output:
- *      double *o
- *
- * Description:
- *  This function computes the reliability value of KooN RBD system through BDD Evaluation
- *  using amd64 AVX512F 512bit
- *
- * Parameters:
- *      mask: AVX512F 8-bit mask used during current step
- *      r: reliability value of BDD Variable under analysis
- *      h: reliability value of BDD High Node, i.e., the BDD Variable is working
- *      l: reliability value of BDD Low Node, i.e., the BDD Variable is failed
- *      o: output reliability value
- *
- * Return:
- *  None
- */
-static FUNCTION_TARGET("avx512f") void rbdKooNBddStepVNdAvx512f(__mmask8 mask, double *r, double *h, double *l, double *o)
-{
-    __m512d vNdR;
-    __m512d vNdH;
-    __m512d vNdL;
-    __m512d vNdRes;
-
-    /* Compute the reliability of the BDD Node NODE = R * H + (1 - R) * L */
-    vNdR = _mm512_maskz_loadu_pd(mask, r);
-    vNdL = _mm512_maskz_loadu_pd(mask, l);
-    vNdRes = _mm512_maskz_fnmadd_pd(mask, vNdR, vNdL, vNdL);
-    vNdH = _mm512_maskz_loadu_pd(mask, h);
-    vNdRes = _mm512_maskz_fmadd_pd(mask, vNdR, vNdH, vNdRes);
-    _mm512_mask_storeu_pd(o, mask, capReliabilityVNdAvx512f(mask, vNdRes));
 }
 
 /**
@@ -667,86 +566,6 @@ static FUNCTION_TARGET("avx512f") __m512d rbdKooNGenericShannonStepVNdAvx512f(__
     vNdTmpRec = rbdKooNGenericShannonStepVNdAvx512f(mask, data, time, n, k);
     vNdRes = _mm512_maskz_fmadd_pd(mask, vNdTmp1, vNdTmpRec, vNdRes);
     return vNdRes;
-}
-
-/**
- * rbdKooNBddAvx512f
- *
- * Recursively compute the Reliability curve of a BDD Node with amd64 AVX512F instruction set
- *
- * Input:
- *      struct rbdKooNBddData *data
- *
- * Output:
- *      None
- *
- * Description:
- *  This recursive function computes the Reliability curve of the provided BDD Node
- *  using amd64 AVX512F instruction set
- *
- * Parameters:
- *      bddmgr: The BDD Manager
- *      nodeIdx: The BDD Node identified
- *      timeStart: The first time instant for which the reliability curve is computed
- *      numSteps: The number of time instants for which the reliability curve is computed
- *
- * Return (double *):
- *  The cached reliability curve of this BDD Node is successful, NULL otherwise
- */
-static FUNCTION_TARGET("avx512f") double *rbdKooNBddAvx512f(struct rbdKooNBddData *data, int nodeIdx, unsigned int timeStart, unsigned int numSteps)
-{
-    double *nodeValues;
-    unsigned char *computedNodes;
-    double *high;
-    double *low;
-    double *rel;
-    struct bddnode *node;
-    unsigned int tIdx;
-    __mmask8 mask;
-
-    /* Retrieve the values array associated with the current BDD Node */
-    nodeValues = bddGetValues(data->bddmgr, nodeIdx, data->batchIdx);
-
-    /* If the BDD Node has been already evaluated, then immediately return its reliability */
-    computedNodes = bddGetComputed(data->bddmgr, data->batchIdx);
-    if (computedNodes[nodeIdx]) {
-        return nodeValues;
-    }
-
-    /* Retrieve the BDD Node */
-    node = &data->bddmgr->nodes[nodeIdx];
-
-    /* Recursively evaluate the reliability of the high part of the current BDD Node */
-    high = rbdKooNBddAvx512f(data, node->high, timeStart, numSteps);
-    if (high == NULL) {
-        return NULL;
-    }
-    /* Recursively evaluate the reliability of the low part of the current BDD Node */
-    low  = rbdKooNBddAvx512f(data, node->low, timeStart, numSteps);
-    if (low == NULL) {
-        return NULL;
-    }
-
-    /* Retrieve the reliability curve associated with the variable */
-    rel = &data->bddmgr->vars[node->var].reliability[timeStart];
-
-    /* For each time instant to be evaluated (blocks of 8 time instants)... */
-    for (tIdx = 0; (tIdx + V8D) <= numSteps; tIdx += V8D) {
-        /* Compute the (cached) reliability curve associated with the current BDD Node */
-        rbdKooNBddStepVNdAvx512f((__mmask8)0xFFU, &rel[tIdx], &high[tIdx], &low[tIdx], &nodeValues[tIdx]);
-    }
-    /* Is (at least) 1 time instant remaining? */
-    if (tIdx < numSteps) {
-        /* Compute mask for the management of the tail */
-        mask = (__mmask8)_cvtu32_mask16((1U << (numSteps - tIdx)) - 1);
-        /* Compute the (cached) reliability curve associated with the current BDD Node */
-        rbdKooNBddStepVNdAvx512f(mask, &rel[tIdx], &high[tIdx], &low[tIdx], &nodeValues[tIdx]);
-    }
-
-    /* Set the BDD Node as already evaluated */
-    computedNodes[nodeIdx] = 1;
-
-    return nodeValues;
 }
 
 

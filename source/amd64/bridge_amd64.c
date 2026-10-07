@@ -118,4 +118,5 @@ HIDDEN void *rbdBridgeIdenticalWorker(void *arg)
     return rbdBridgeIdenticalWorkerSse2(data);
 }
 
+
 #endif /* defined(ARCH_AMD64) && CPU_ENABLE_SIMD != 0 */

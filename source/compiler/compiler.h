@@ -39,6 +39,7 @@
 #error "Unknown/unsupported compiler"
 #endif
 
+
 #if     defined(COMPILER_CLANG)
 #include "clang.h"
 #elif   defined(COMPILER_GCC)
@@ -49,7 +50,9 @@
 #include "xlc.h"
 #endif
 
+
 typedef void* (*fpWorker)(void*);
+
 
 #if CPU_SMP != 0
 void *allocateThreadHandles(unsigned int numThreads);

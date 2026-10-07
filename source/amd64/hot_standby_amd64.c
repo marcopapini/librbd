@@ -73,4 +73,5 @@ HIDDEN void *rbdHotStandbyWorker(void *arg)
     return rbdHotStandbyWorkerSse2(data);
 }
 
+
 #endif /* defined(ARCH_AMD64) && CPU_ENABLE_SIMD != 0 */

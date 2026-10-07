@@ -138,6 +138,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdBridgeIdenticalWorkerRvv(struct rbdBr
     return NULL;
 }
 
+
 /**
  * rbdBridgeGenericStepVNdRvv
  *

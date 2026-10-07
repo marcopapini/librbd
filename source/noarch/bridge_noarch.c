@@ -173,6 +173,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerNoarch(struct rbdBridgeData *data)
     return NULL;
 }
 
+
 /**
  * rbdBridgeGenericStepS1d
  *

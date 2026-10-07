@@ -107,4 +107,5 @@ HIDDEN void *rbdReliabilitySumWorker(void *arg)
     return rbdReliabilitySumWorkerSse2(data);
 }
 
+
 #endif /* defined(ARCH_AMD64) && CPU_ENABLE_SIMD != 0 */

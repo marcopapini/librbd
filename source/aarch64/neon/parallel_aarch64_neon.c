@@ -139,6 +139,7 @@ HIDDEN void *rbdParallelIdenticalWorkerNeon(struct rbdParallelData *data)
     return NULL;
 }
 
+
 /**
  * rbdParallelGenericStepV2dNeon
  *

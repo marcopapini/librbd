@@ -92,4 +92,5 @@ HIDDEN void *rbdParallelIdenticalWorker(void *arg)
     return rbdParallelIdenticalWorkerVsx(data);
 }
 
+
 #endif /* defined(POWER8) && CPU_ENABLE_SIMD != 0 */

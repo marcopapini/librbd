@@ -161,6 +161,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerAvx(struct rbdBridgeData *data)
     return NULL;
 }
 
+
 /**
  * rbdBridgeGenericStepV4dAvx
  *

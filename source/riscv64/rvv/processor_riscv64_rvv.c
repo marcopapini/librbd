@@ -43,10 +43,8 @@ struct riscv64CpusetRvv
 
 
 struct riscv64CpusetRvv riscv64CpusetRvv[MAX_NUM_THREADS];
-#endif /* defined(OS_LINUX) */
 
 
-#if defined(OS_LINUX)
 /**
  * getVectorLength
  *

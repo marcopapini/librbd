@@ -32,6 +32,10 @@
 
 
 #if defined(ARCH_X86)
+
+#define V2D                     (2)         /* Vector of 2 doubles (128bit)                         */
+
+
 struct rbdKooNGenericShannonRecursionData
 {
     unsigned char comb[SCHAR_MAX + 1];      /* Array for the computation of KooN combinations */
@@ -39,7 +43,8 @@ struct rbdKooNGenericShannonRecursionData
     double      *s1dR;                      /* Pointer to array of reliabilities - Scalar 1 double */
     __m128d     *v2dR;                      /* Pointer to array of reliabilities - Vector 2 double */
 };
-#endif /* defined(ARC_X86) */
+
+#endif /* defined(ARCH_X86) */
 
 
 extern const __m128d v2dZeros;
@@ -47,8 +52,6 @@ extern const __m128d v2dOnes;
 extern const __m128d v2dTwos;
 extern const __m128d v2dHalfs;
 
-
-__m128d capReliabilityV2dSse2(__m128d v2dR);
 
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
 
@@ -75,11 +78,48 @@ __m128d capReliabilityV2dSse2(__m128d v2dR);
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
     unsigned long alignAddr;
-    memset(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
+    RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
     alignAddr = ((unsigned long)(&data->buff) + sizeof(__m128d) - 1) & ~(sizeof(__m128d) - 1);
     data->s1dR = (double *)alignAddr;
     data->v2dR = (__m128d *)alignAddr;
 }
+
+#endif /* defined(ARCH_X86) && (CPU_ENABLE_SIMD != 0) */
+
+
+#if (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0)
+
+/**
+ * capReliabilityV2dSse2
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with x86 SSE2 128bit
+ *
+ * Input:
+ *      __m128d v2dR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of 2 values, double-precision FP)
+ *      to the accepted bounds exploiting x86 SSE2 128bit
+ *
+ * Parameters:
+ *      v2dR: Reliability
+ *
+ * Return (__m128d):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("sse2") __m128d capReliabilityV2dSse2(__m128d v2dR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return _mm_max_pd(_mm_min_pd(v2dOnes, v2dR), v2dZeros);
+}
+
+#endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
+
+
+#if defined(ARCH_X86) && (CPU_ENABLE_SIMD != 0)
 
 /**
  * x86Sse2Supported

@@ -1,5 +1,6 @@
 # Add inputs and outputs from these tool invocations to the build variables 
 C_SRCS += \
+../source/bdd.c \
 ../source/bridge.c \
 ../source/cold_standby.c \
 ../source/hot_standby.c \
@@ -9,6 +10,7 @@ C_SRCS += \
 ../source/series.c 
 
 C_DEPS += \
+./source/bdd.d \
 ./source/bridge.d \
 ./source/cold_standby.d \
 ./source/hot_standby.d \
@@ -18,6 +20,7 @@ C_DEPS += \
 ./source/series.d 
 
 OBJS_AR += \
+./source/bdd.ar.o \
 ./source/bridge.ar.o \
 ./source/cold_standby.ar.o \
 ./source/hot_standby.ar.o \
@@ -27,6 +30,7 @@ OBJS_AR += \
 ./source/series.ar.o 
 
 OBJS_SO += \
+./source/bdd.so.o \
 ./source/bridge.so.o \
 ./source/cold_standby.so.o \
 ./source/hot_standby.so.o \

@@ -38,6 +38,9 @@ typedef vector double double64x2;
 #endif
 
 
+#define V2D                     (2)         /* Vector of 2 doubles (128bit)                         */
+
+
 struct rbdKooNGenericShannonRecursionData
 {
     unsigned char comb[SCHAR_MAX + 1];      /* Array for the computation of KooN combinations */
@@ -73,12 +76,38 @@ extern const double64x2 v2dHalfs;
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
     unsigned long long alignAddr;
-    memset(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
+    RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
     alignAddr = ((unsigned long long)(&data->buff) + sizeof(double64x2) - 1) & ~(sizeof(double64x2) - 1);
     data->s1dR = (double *)alignAddr;
     data->v2dR = (double64x2 *)alignAddr;
 }
 
+/**
+ * capReliabilityV2dVsx
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with POWER8 VSX 128bit
+ *
+ * Input:
+ *      double64x2 v2dR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of 2 values, double-precision FP)
+ *      to the accepted bounds exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      v2dR: Reliability
+ *
+ * Return (double64x2):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 capReliabilityV2dVsx(double64x2 v2dR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return vec_min(vec_max(v2dZeros, v2dR), v2dOnes);
+}
 
 /**
  * vectorLoad
@@ -109,7 +138,6 @@ static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 vectorLoad(double 
 #endif
 }
 
-
 /**
  * vectorStore
  *
@@ -137,9 +165,6 @@ static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") void vectorStore(double *addr
     vec_xst(data, 0, addr);
 #endif
 }
-
-
-double64x2 capReliabilityV2dVsx(double64x2 v2dR);
 
 
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */

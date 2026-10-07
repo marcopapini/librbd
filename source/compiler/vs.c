@@ -87,6 +87,7 @@ static inline ALWAYS_INLINE prefetch(void *address)
     (void)PrefetchVirtualMemory(processHandle, 1, &entry, 0);
 }
 
+
 /**
  * compilerPrefetchRead
  *
@@ -280,6 +281,7 @@ static DWORD WINAPI threadEntryPoint(LPVOID args)
 
     return 0;
 }
+
 #endif /* CPU_SMP != 0 */
 
 #endif /* defined(COMPILER_VS) */

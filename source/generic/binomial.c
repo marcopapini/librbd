@@ -113,6 +113,7 @@ HIDDEN unsigned long long binomialCoefficient(unsigned char n, unsigned char k)
     return res;
 }
 
+
 /**
  * computeGcd
  *

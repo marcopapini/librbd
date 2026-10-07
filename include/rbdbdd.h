@@ -1,6 +1,6 @@
 /*
- *  Component: bdddata.h
- *  Binary Decision Diagram implementation
+ *  Component: rbdbdd.h
+ *  RBD Binary Decision Diagram implementation
  *
  *  librbd - Reliability Block Diagrams evaluation library
  *  Copyright (C) 2020-2026 by Marco Papini <papini.m@gmail.com>
@@ -19,15 +19,18 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef BDDDATA_H
-#define BDDDATA_H
+#ifndef RBDBDD_H
+#define RBDBDD_H
 
 
-#include <stdint.h>
-#include <stdlib.h>
+#ifdef  __cplusplus
+extern "C" {
+#endif
 
 
-#define BDD_WINDOW_SIZE     512             /* Elements in reliability curve cache */
+#include "rbd.h"
+
+
 #define BDD_TERMINAL_0      0               /* Terminal node 0 - FALSE */
 #define BDD_TERMINAL_1      1               /* Terminal node 1 - TRUE */
 #define BDD_NUM_TERMINAL    2               /* A BDD has two terminal nodes */
@@ -43,9 +46,11 @@ struct bddnode
 
 struct bddvar
 {
+    char *name;                             /* Variable name */
     unsigned int index;                     /* Index of current BDD Variable */
     unsigned int varId;                     /* Variable identifier */
     double *reliability;                    /* Reliability array of current BDD Variable */
+    int next;                               /* Index of next BDD Variable in Hash Table */
 };
 
 struct bddcacheentry
@@ -75,74 +80,141 @@ struct bdd
 
     struct bddcacheentry *opCache;          /* BDD ITE cache */
     unsigned int cacheSize;                 /* Size of BDD ITE cache */
-
-    unsigned char numThreads;               /* Number of concurrent Threads operating on the BDD Manager */
-    double *valuePool;                      /* Pool of all values for BDD Evaluation */
-    unsigned char *computedPool;            /* Pool of BDD Nodes already computed */
 };
 
 
 /**
- * bddGetValues
+ * bddInit
  *
- * Get values array from pool
+ * Initialize the BDD Manager
+ *
+ * Description:
+ *  This function initializes the BDD Manager
  *
  * Input:
- *      const struct bdd *const mgr
- *      int nodeIdx
- *      unsigned int threadIdx
+ *      unsigned int initialNodes
+ *      unsigned int cacheSize
  *
  * Output:
  *      None
- *
- * Description:
- *  This function gets the values array associated with the provided BDD Node and Thread
  *
  * Parameters:
- *      mgr: the BDD Manager
- *      nodeIdx: the index of the BDD Node
- *      threadIdx: the index of the Thread running the BDD Manager
+ *      initialNodes: Initial number of BDD Nodes
+ *      cacheSize: Number of elements in BDD cache
  *
- * Return (double *):
- *  the values array if successful, NULL otherwise
+ * Return (struct bdd *):
+ *  The initialized BDD Manager if successful, NULL otherwise
  */
-static inline double* bddGetValues(const struct bdd *const mgr, int nodeIdx, unsigned int threadIdx)
-{
-    return &(mgr->valuePool[(threadIdx * mgr->numNodes + nodeIdx) * BDD_WINDOW_SIZE]);
-}
+EXTERN struct bdd *bddInit(unsigned int initialNodes, unsigned int cacheSize);
 
 /**
- * bddGetComputed
+ * bddFree
  *
- * Get computed array from pool
+ * Free the BDD Manager
  *
  * Input:
- *      const struct bdd *const mgr
- *      unsigned char threadIdx
+ *      struct bdd *bdd
  *
  * Output:
- *      None
+ *      struct bdd *bdd
  *
  * Description:
- *  This function gets the computed array associated with the provided Thread
+ *  This function frees all the memory used by the provided BDD Manager
+ *
+ * Parameters:
+ *      bdd: The BDD Manager to be freed
+ */
+EXTERN void bddFree(struct bdd *bdd);
+
+/**
+ * bddAddVar
+ *
+ * Add a BDD Variable to the BDD Manager
+ *
+ * Input:
+ *      struct bdd *bdd
+ *      const char *name
+ *      double *reliability
+ *
+ * Output:
+ *      struct bdd *bdd
+ *
+ * Description:
+ *  This function inserts, if not existing, the requested BDD Variable
+ *  into the provided BDD Manager, then returns the BDD Node associated
+ *  with the BDD Variable
+ *
+ * Parameters:
+ *      bdd: BDD Manager
+ *      name: Variable name
+ *      reliability: Reliability curve associated with the variable
+ *
+ * Return (int):
+ *  The non-negative index of the BDD Node associated with the BDD Variable
+ *  if successful, -1 otherwise
+ */
+EXTERN int bddAddVar(struct bdd *bdd, const char *name, double *reliability);
+
+/**
+ * bddIte
+ *
+ * Evaluate the IF-THEN-ELSE operator exploiting the BDD Manager
+ *
+ * Input:
+ *      struct bdd *mgr
+ *      int i
+ *      int t
+ *      int e
+ *
+ * Output:
+ *      struct bdd *mgr
+ *
+ * Description:
+ *  This function evaluates the IF-THEN-ELSE operation
  *
  * Parameters:
  *      mgr: The BDD Manager
- *      threadIdx: The index of the Thread running the BDD Manager
+ *      i: Index of the IF condition
+ *      t: Index of the THEN condition
+ *      e: Index of the ELSE condition
  *
- * Return (unsigned char *):
- *  The computed array if successful, NULL otherwise
+ * Return (int):
+ *  The non-negative index of the BDD Node associated with the IF-THEN-ELSE
+ *  if successful, -1 otherwise
  */
-static inline unsigned char* bddGetComputed(const struct bdd *const mgr, unsigned char threadIdx)
-{
-    return &(mgr->computedPool[threadIdx * mgr->numNodes]);
+EXTERN int bddIte(struct bdd *bdd, int i, int t, int e);
+
+/**
+ * rbdBdd
+ *
+ * Compute reliability of a RBD system using Binary Decision Diagram (BDD)
+ *
+ * Input:
+ *      struct bdd *bdd
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a RBD system
+ *  through the usage of the Binary Decision Diagram (BDD)
+ *
+ * Parameters:
+ *      bdd: the Binary Decision Diagram (BDD)
+ *      output: this array contains the reliabilities of the RBD system computed at
+ *                      the provided time instants
+ *      numTimes: number of time instants over which the RBD shall be computed (T)
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes);
+
+
+#ifdef  __cplusplus
 }
-
-
-struct bdd *bddInit(unsigned char numThreads);
-void bddFree(struct bdd *mgr);
-int bddAllocPool(struct bdd *mgr);
-int bddAddVar(struct bdd *mgr, unsigned int varId, double *reliability);
-int bddIte(struct bdd *mgr, int i, int t, int e);
-
 #endif
+
+
+#endif /* RBDBDD_H */

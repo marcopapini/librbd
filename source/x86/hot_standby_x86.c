@@ -64,4 +64,5 @@ HIDDEN void *rbdHotStandbyWorker(void *arg)
     return rbdHotStandbyWorkerNoarch(data);
 }
 
+
 #endif /* defined(ARCH_X86) && CPU_ENABLE_SIMD != 0 */

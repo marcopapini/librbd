@@ -92,4 +92,5 @@ HIDDEN void *rbdSeriesIdenticalWorker(void *arg)
     return rbdSeriesIdenticalWorkerVsx(data);
 }
 
+
 #endif /* defined(ARCH_POWER8) && CPU_ENABLE_SIMD != 0 */

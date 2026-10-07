@@ -139,6 +139,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerNeon(struct rbdBridgeData *data)
     return NULL;
 }
 
+
 /**
  * rbdBridgeGenericStepV2dNeon
  *

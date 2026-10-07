@@ -81,6 +81,7 @@ HIDDEN void *rbdColdStandbyWorkerSse2(struct rbdColdStandbyData *data)
     return NULL;
 }
 
+
 /**
  * rbdColdStandbyStepV2dSse2
  *

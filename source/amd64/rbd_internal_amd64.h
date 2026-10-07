@@ -33,6 +33,11 @@
 #include "../x86/rbd_internal_x86.h"
 
 
+#define V2D                     (2)         /* Vector of 2 doubles (128bit)                         */
+#define V4D                     (4)         /* Vector of 4 doubles (256bit)                         */
+#define V8D                     (8)         /* Vector of 8 doubles (512bit)                         */
+
+
 struct rbdKooNGenericShannonRecursionData
 {
     unsigned char comb[SCHAR_MAX + 1];      /* Array for the computation of KooN combinations */
@@ -52,11 +57,6 @@ extern const __m512d v8dZeros;
 extern const __m512d v8dOnes;
 extern const __m512d v8dTwos;
 extern const __m512d v8dHalfs;
-
-
-__m256d capReliabilityV4dAvx(__m256d v4dR);
-__m128d capReliabilityV2dAvx(__m128d v2dR);
-__m512d capReliabilityVNdAvx512f(__mmask8 mask, __m512d vNdR);
 
 
 /**
@@ -79,13 +79,97 @@ __m512d capReliabilityVNdAvx512f(__mmask8 mask, __m512d vNdR);
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
     unsigned long long alignAddr;
-    memset(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
+    RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
     alignAddr = ((unsigned long long)(&data->buff) + sizeof(__m512d) - 1) & ~(sizeof(__m512d) - 1);
     data->s1dR = (double *)alignAddr;
     data->v2dR = (__m128d *)alignAddr;
     data->v4dR = (__m256d *)alignAddr;
     data->v8dR = (__m512d *)alignAddr;
 }
+
+/**
+ * capReliabilityV4dAvx
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with amd64 AVX 256bit
+ *
+ * Input:
+ *      __m256d v4dR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of 4 values, double-precision FP)
+ *      to the accepted bounds exploiting amd64 AVX 256bit
+ *
+ * Parameters:
+ *      v4dR: Reliability
+ *
+ * Return (__m256d):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("avx") __m256d capReliabilityV4dAvx(__m256d v4dR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return _mm256_max_pd(_mm256_min_pd(v4dOnes, v4dR), v4dZeros);
+}
+
+/**
+ * capReliabilityV2dAvx
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with amd64 AVX 128bit
+ *
+ * Input:
+ *      __m128d v2dR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of 2 values, double-precision FP)
+ *      to the accepted bounds exploiting amd64 AVX 128bit
+ *
+ * Parameters:
+ *      v2dR: Reliability
+ *
+ * Return (__m128d):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("avx") __m128d capReliabilityV2dAvx(__m128d v2dR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return _mm_max_pd(_mm_min_pd(v2dOnes, v2dR), v2dZeros);
+}
+
+/**
+ * capReliabilityVNdAvx512f
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with amd64 AVX512F 512bit
+ *
+ * Input:
+ *      __mmask8 mask
+ *      __m512d vNdR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of N masked values, double-precision FP)
+ *      to the accepted bounds exploiting amd64 AVX512F 512bit
+ *
+ * Parameters:
+ *      mask: AVX512F 8-bit mask used during current step
+ *      v8dR: Reliability
+ *
+ * Return (__m512d):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("avx512f") __m512d capReliabilityVNdAvx512f(__mmask8 mask, __m512d vNdR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return _mm512_maskz_max_pd(mask, _mm512_maskz_min_pd(mask, v8dOnes, vNdR), v8dZeros);
+}
+
 
 /**
  * amd64AvxSupported

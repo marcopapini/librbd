@@ -109,4 +109,5 @@ HIDDEN void *rbdSeriesIdenticalWorker(void *arg)
     return rbdSeriesIdenticalWorkerSse2(data);
 }
 
+
 #endif /* defined(ARCH_AMD64) && CPU_ENABLE_SIMD != 0 */

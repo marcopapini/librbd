@@ -31,18 +31,15 @@
 /* Platform-specific functions for amd64 AVX instruction set */
 void *rbdKooNFillWorkerAvx(struct rbdKooNFillData *data);
 void *rbdKooNGenericShannonWorkerAvx(struct rbdKooNGenericShannonData *data);
-void *rbdKooNBddWorkerAvx(struct rbdKooNBddData *data);
 void *rbdKooNIdenticalWorkerAvx(struct rbdKooNIdenticalData *data);
 
 /* Platform-specific functions for amd64 FMA3 instruction set */
 void *rbdKooNGenericShannonWorkerFma3(struct rbdKooNGenericShannonData *data);
-void *rbdKooNBddWorkerFma3(struct rbdKooNBddData *data);
 void *rbdKooNIdenticalWorkerFma3(struct rbdKooNIdenticalData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
 void *rbdKooNFillWorkerAvx512f(struct rbdKooNFillData *data);
 void *rbdKooNGenericShannonWorkerAvx512f(struct rbdKooNGenericShannonData *data);
-void *rbdKooNBddWorkerAvx512f(struct rbdKooNBddData *data);
 void *rbdKooNIdenticalWorkerAvx512f(struct rbdKooNIdenticalData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 

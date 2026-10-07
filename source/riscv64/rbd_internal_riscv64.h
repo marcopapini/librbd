@@ -33,7 +33,7 @@
 #include <string.h>
 
 
-#define RVV_MAX_VECTOR_SIZE     8192        /* RISC-V 64bit RVV supports vectors of 65536 bits (8192 bytes) */
+#define RVV_MAX_VECTOR_SIZE     8192        /* RISC-V 64bit RVV supports vectors of 8192 bytes (65536bit)   */
 
 
 struct rbdKooNGenericShannonRecursionData
@@ -42,9 +42,6 @@ struct rbdKooNGenericShannonRecursionData
     unsigned char buff[(UCHAR_MAX + 1) * RVV_MAX_VECTOR_SIZE];  /* Temporary buffer */
     double      *s1dR;                      /* Pointer to array of reliabilities - Scalar 1 double */
 };
-
-
-vfloat64m1_t capReliabilityVNdRvv(vfloat64m1_t vR, unsigned long int vl);
 
 
 /**
@@ -66,9 +63,38 @@ vfloat64m1_t capReliabilityVNdRvv(vfloat64m1_t vR, unsigned long int vl);
  */
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data) {
     unsigned long long alignAddr;
-    memset(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
+    RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
     alignAddr = ((unsigned long long)(&data->buff) + sizeof(double) - 1) & ~(sizeof(double) - 1);
     data->s1dR = (double *)alignAddr;
+}
+
+/**
+ * capReliabilityVNdRvv
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with RISC-V 64bit RVV
+ *
+ * Input:
+ *      vfloat64m1_t vNdR
+ *      unsigned long int vl
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of N values, double-precision FP)
+ *      to the accepted bounds exploiting RISC-V 64bit RVV
+ *
+ * Parameters:
+ *      vNdR: Reliability
+ *      vl: Vector Length
+ *
+ * Return (vfloat64m1_t):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("arch=+v") vfloat64m1_t capReliabilityVNdRvv(vfloat64m1_t vR, unsigned long int vl)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return __riscv_vfmin_vf_f64m1(__riscv_vfmax_vf_f64m1(vR, 0.0, vl), 1.0, vl);
 }
 
 

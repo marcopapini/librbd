@@ -126,6 +126,7 @@ HIDDEN void waitThread(void *threadHandles, unsigned int threadIdx)
     /* Wait for RBD Worker thread completion (pthread model) */
     (void)pthread_join(pHandles[threadIdx], NULL);
 }
+
 #endif /* CPU_SMP != 0 */
 
 #endif /* defined(COMPILER_CLANG) */

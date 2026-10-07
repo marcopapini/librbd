@@ -60,4 +60,5 @@ HIDDEN void *rbdHotStandbyWorker(void *arg)
     return rbdHotStandbyWorkerVsx(data);
 }
 
+
 #endif /* defined(POWER8) && CPU_ENABLE_SIMD != 0 */

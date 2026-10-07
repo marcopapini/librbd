@@ -89,6 +89,7 @@ HIDDEN void *rbdColdStandbyWorkerFma3(struct rbdColdStandbyData *data)
     return NULL;
 }
 
+
 /**
  * rbdColdStandbyStepV4dFma3
  *

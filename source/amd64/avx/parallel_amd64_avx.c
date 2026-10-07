@@ -164,6 +164,7 @@ HIDDEN void *rbdParallelIdenticalWorkerAvx(void *arg)
     return NULL;
 }
 
+
 /**
  * rbdParallelGenericStepV4dAvx
  *

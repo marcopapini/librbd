@@ -23,14 +23,13 @@
 #include "../../generic/rbd_internal_generic.h"
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
+#if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../series_aarch64.h"
 
 
-#if !defined(COMPILER_VS)
 static void rbdSeriesGenericStepVNdSve(svbool_t pg, struct rbdSeriesData *data, unsigned int time);
 static void rbdSeriesIdenticalStepVNdSve(svbool_t pg, struct rbdSeriesData *data, unsigned int time);
-#endif /* !defined(COMPILER_VS) */
 
 
 /**
@@ -56,7 +55,6 @@ static void rbdSeriesIdenticalStepVNdSve(svbool_t pg, struct rbdSeriesData *data
  */
 HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesGenericWorkerSve(struct rbdSeriesData *data)
 {
-#if !defined(COMPILER_VS)
     unsigned int batchSize;
     unsigned int time;
     unsigned int vectorSize;
@@ -85,7 +83,6 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesGenericWorkerSve(struct rbdSeriesD
         /* Increment current time instant */
         time += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 
     return NULL;
 }
@@ -113,7 +110,6 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesGenericWorkerSve(struct rbdSeriesD
  */
 HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesIdenticalWorkerSve(struct rbdSeriesData *data)
 {
-#if !defined(COMPILER_VS)
     unsigned int batchSize;
     unsigned int time;
     unsigned int vectorSize;
@@ -142,12 +138,11 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesIdenticalWorkerSve(struct rbdSerie
         /* Increment current time instant */
         time += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 
     return NULL;
 }
 
-#if !defined(COMPILER_VS)
+
 /**
  * rbdSeriesGenericStepVNdSve
  *
@@ -229,7 +224,7 @@ static FUNCTION_TARGET("+sve") void rbdSeriesIdenticalStepVNdSve(svbool_t pg, st
     /* Cap the computed reliability and set it into output array */
     svst1(pg, &data->output[time], capReliabilityVNdSve(pg, vNdRes));
 }
+
+
 #endif /* !defined(COMPILER_VS) */
-
-
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */

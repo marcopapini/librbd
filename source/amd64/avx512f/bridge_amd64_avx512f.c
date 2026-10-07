@@ -149,6 +149,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdBridgeIdenticalWorkerAvx512f(struct r
     return NULL;
 }
 
+
 /**
  * rbdBridgeGenericStepVNdAvx512f
  *

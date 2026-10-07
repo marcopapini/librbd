@@ -102,6 +102,7 @@ HIDDEN void *rbdHotStandbyWorkerNoarch(struct rbdHotStandbyData *data)
     return NULL;
 }
 
+
 /**
  * rbdHotStandbyStepS1d
  *

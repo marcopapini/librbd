@@ -32,32 +32,4 @@ VARIABLE_TARGET("sse2") const __m128d v2dTwos = {2.0, 2.0};
 VARIABLE_TARGET("sse2") const __m128d v2dHalfs = {0.5, 0.5};
 
 
-/**
- * capReliabilityV2dSse2
- *
- * Cap reliability to accepted bounds [0.0, 1.0] with x86 SSE2 128bit
- *
- * Input:
- *      __m128d v2dR
- *
- * Output:
- *      None
- *
- * Description:
- *  This function caps the provided reliability (vector of 2 values, double-precision FP)
- *      to the accepted bounds exploiting x86 SSE2 128bit
- *
- * Parameters:
- *      v2dR: Reliability
- *
- * Return (__m128d):
- *  Reliability within accepted bounds
- */
-HIDDEN FUNCTION_TARGET("sse2") __m128d capReliabilityV2dSse2(__m128d v2dR)
-{
-    /* Cap computed reliability to accepted bounds [0, 1] */
-    return _mm_max_pd(_mm_min_pd(v2dOnes, v2dR), v2dZeros);
-}
-
-
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */

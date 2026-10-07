@@ -34,10 +34,11 @@
 #define FUNCTION_TARGET(X)
 #define VARIABLE_TARGET(X)
 
-#define ALWAYS_INLINE
+#define ALWAYS_INLINE           __forceinline
 
 /* Declare hidden symbols */
 #define HIDDEN
+
 
 /* Prefetch data for read/write into cache */
 void compilerPrefetchRead(void *address);

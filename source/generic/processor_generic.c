@@ -36,10 +36,10 @@ struct cpu
 };
 
 
-static void retrieveCpuInfo(void);
-
-
 static struct cpu cpu;
+
+
+static void retrieveCpuInfo(void);
 
 
 /**
@@ -71,7 +71,6 @@ HIDDEN unsigned int getNumberOfCores(void)
     return cpu.numCores;
 }
 
-
 /**
  * getCpuInfo
  *
@@ -102,6 +101,7 @@ HIDDEN void getCpuInfo(void)
         cpu.initialized = 1;
     }
 }
+
 
 /**
  * retrieveCpuInfo

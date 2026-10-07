@@ -161,6 +161,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerFma3(struct rbdBridgeData *data)
     return NULL;
 }
 
+
 /**
  * rbdBridgeGenericStepV4dFma3
  *

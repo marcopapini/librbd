@@ -430,7 +430,6 @@ HIDDEN FUNCTION_TARGET("avx") __m256d rbdIntegralColdStandbyV4dAvx(struct rbdCol
     return v4dSum;
 }
 
-
 /**
  * rbdIntegralColdStandbyV2dAvx
  *

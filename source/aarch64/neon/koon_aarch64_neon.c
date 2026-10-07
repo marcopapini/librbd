@@ -29,16 +29,13 @@
 
 
 static void rbdKooNGenericShannonV2dNeon(struct rbdKooNGenericShannonData *data, unsigned int time);
-static void rbdKooNBddStepV2dNeon(double *r, double *h, double *l, double *o);
 static void rbdKooNIdenticalSuccessStepV2dNeon(struct rbdKooNIdenticalData *data, unsigned int time);
 static void rbdKooNIdenticalFailStepV2dNeon(struct rbdKooNIdenticalData *data, unsigned int time);
 static void rbdKooNGenericShannonV1dNeon(struct rbdKooNGenericShannonData *data, unsigned int time);
-static void rbdKooNBddStepV1dNeon(double *r, double *h, double *l, double *o);
 static void rbdKooNIdenticalSuccessStepV1dNeon(struct rbdKooNIdenticalData *data, unsigned int time);
 static void rbdKooNIdenticalFailStepV1dNeon(struct rbdKooNIdenticalData *data, unsigned int time);
 static float64x2_t rbdKooNGenericShannonStepV2dNeon(struct rbdKooNGenericShannonData *data, unsigned int time, unsigned char n, unsigned char k);
 static float64x1_t rbdKooNGenericShannonStepV1dNeon(struct rbdKooNGenericShannonData *data, unsigned int time, unsigned char n, unsigned char k);
-static double *rbdKooNBddNeon(struct rbdKooNBddData *data, int nodeIdx, unsigned int timeStart, unsigned int numSteps);
 
 
 /**
@@ -129,62 +126,6 @@ HIDDEN void *rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *d
     if (time < data->numTimes) {
         /* Recursively compute reliability of KooN RBD at current time instant */
         rbdKooNGenericShannonV1dNeon(data, time);
-    }
-
-    return NULL;
-}
-
-/**
- * rbdKooNBddWorkerNeon
- *
- * Generic KooN RBD Worker function exploiting BDD Evaluation with AArch64 NEON instruction set
- *
- * Input:
- *      struct rbdKooNBddData *data
- *
- * Output:
- *      None
- *
- * Description:
- *  This function implements the generic KooN RBD Worker exploiting BDD Evaluation using
- *  AArch64 NEON instruction set.
- *  It is responsible to compute the reliabilities over a given batch of a generic KooN RBD system
- *
- * Parameters:
- *      data: Generic KooN for BDD Evaluation RBD data structure
- *
- * Return (void *):
- *  NULL
- */
-HIDDEN void *rbdKooNBddWorkerNeon(struct rbdKooNBddData *data)
-{
-    unsigned int time;
-    unsigned int steps;
-    unsigned char *computedPool;
-    double *reliability;
-
-    /* Retrieve first time instant to be processed by worker */
-    time = data->batchIdx * BDD_WINDOW_SIZE;
-
-    /* Retrieve the current computed pool */
-    computedPool = bddGetComputed(data->bddmgr, data->batchIdx);
-
-    /* For each time batch to be processed... */
-    while (time < data->numTimes) {
-        /* Compute the number of time instants processed during current batch */
-        steps = u32min(data->numTimes - time, BDD_WINDOW_SIZE);
-        /* Reset that all BDD Nodes (excluding the terminal nodes) are already evaluated */
-        memset(&computedPool[BDD_NUM_TERMINAL], 0,
-               (data->bddmgr->numNodes - BDD_NUM_TERMINAL) * sizeof(unsigned char));
-        /* Recursively compute reliability of KooN RBD at current batch */
-        if (rbdKooNBddNeon(data, data->bddmgr->root, time, steps) == NULL) {
-            return NULL;
-        }
-        /* Copy reliability computed with BDD to output */
-        reliability = bddGetValues(data->bddmgr, data->bddmgr->root, data->batchIdx);
-        memcpy(&data->output[time], reliability, steps * sizeof(double));
-        /* Increment current time batch */
-        time += (data->numCores * BDD_WINDOW_SIZE);
     }
 
     return NULL;
@@ -282,6 +223,7 @@ HIDDEN void *rbdKooNIdenticalWorkerNeon(struct rbdKooNIdenticalData *data)
     return NULL;
 }
 
+
 /**
  * rbdKooNGenericShannonV2dNeon
  *
@@ -313,48 +255,6 @@ static FUNCTION_TARGET("+simd") void rbdKooNGenericShannonV2dNeon(struct rbdKooN
     v2dRes = rbdKooNGenericShannonStepV2dNeon(data, time, data->numComponents, data->minComponents);
     /* Cap the computed reliability and set it into output array */
     vst1q_f64(&data->output[time], capReliabilityV2dNeon(v2dRes));
-}
-
-/**
- * rbdKooNBddStepV2dNeon
- *
- * Compute the Reliability value for a BDD Node with AArch64 NEON 128bit
- *
- * Input:
- *      double *r
- *      double *h
- *      double *l
- *
- * Output:
- *      double *o
- *
- * Description:
- *  This function computes the reliability value of KooN RBD system through BDD Evaluation
- *  using AArch64 NEON 128bit
- *
- * Parameters:
- *      r: reliability value of BDD Variable under analysis
- *      h: reliability value of BDD High Node, i.e., the BDD Variable is working
- *      l: reliability value of BDD Low Node, i.e., the BDD Variable is failed
- *      o: output reliability value
- *
- * Return:
- *  None
- */
-static FUNCTION_TARGET("+simd") void rbdKooNBddStepV2dNeon(double *r, double *h, double *l, double *o)
-{
-    float64x2_t v2dR;
-    float64x2_t v2dH;
-    float64x2_t v2dL;
-    float64x2_t v2dRes;
-
-    /* Compute the reliability of the BDD Node NODE = R * H + (1 - R) * L */
-    v2dR = vld1q_f64(r);
-    v2dL = vld1q_f64(l);
-    v2dRes = vfmsq_f64(v2dL, v2dR, v2dL);
-    v2dH = vld1q_f64(h);
-    v2dRes = vfmaq_f64(v2dRes, v2dR, v2dH);
-    vst1q_f64(o, capReliabilityV2dNeon(v2dRes));
 }
 
 /**
@@ -518,48 +418,6 @@ static FUNCTION_TARGET("+simd") void rbdKooNGenericShannonV1dNeon(struct rbdKooN
     v1dRes = rbdKooNGenericShannonStepV1dNeon(data, time, data->numComponents, data->minComponents);
     /* Cap the computed reliability and set it into output array */
     vst1_f64(&data->output[time], capReliabilityV1dNeon(v1dRes));
-}
-
-/**
- * rbdKooNBddStepV1dNeon
- *
- * Compute the Reliability value for a BDD Node with AArch64 NEON 64bit
- *
- * Input:
- *      double *r
- *      double *h
- *      double *l
- *
- * Output:
- *      double *o
- *
- * Description:
- *  This function computes the reliability value of KooN RBD system through BDD Evaluation
- *  using AArch64 NEON 64bit
- *
- * Parameters:
- *      r: reliability value of BDD Variable under analysis
- *      h: reliability value of BDD High Node, i.e., the BDD Variable is working
- *      l: reliability value of BDD Low Node, i.e., the BDD Variable is failed
- *      o: output reliability value
- *
- * Return:
- *  None
- */
-static FUNCTION_TARGET("+simd") void rbdKooNBddStepV1dNeon(double *r, double *h, double *l, double *o)
-{
-    float64x1_t v1dR;
-    float64x1_t v1dH;
-    float64x1_t v1dL;
-    float64x1_t v1dRes;
-
-    /* Compute the reliability of the BDD Node NODE = R * H + (1 - R) * L */
-    v1dR = vld1_f64(r);
-    v1dL = vld1_f64(l);
-    v1dRes = vfms_f64(v1dL, v1dR, v1dL);
-    v1dH = vld1_f64(h);
-    v1dRes = vfma_f64(v1dRes, v1dR, v1dH);
-    vst1_f64(o, capReliabilityV1dNeon(v1dRes));
 }
 
 /**
@@ -996,83 +854,6 @@ static FUNCTION_TARGET("+simd") float64x1_t rbdKooNGenericShannonStepV1dNeon(str
     v1dTmpRec = rbdKooNGenericShannonStepV1dNeon(data, time, n, k);
     v1dRes = vfma_f64(v1dRes, v1dTmp1, v1dTmpRec);
     return v1dRes;
-}
-
-/**
- * rbdKooNBddNeon
- *
- * Recursively compute the Reliability curve of a BDD Node with AArch64 NEON instruction set
- *
- * Input:
- *      struct rbdKooNBddData *data
- *
- * Output:
- *      None
- *
- * Description:
- *  This recursive function computes the Reliability curve of the provided BDD Node
- *  using AArch64 NEON instruction set
- *
- * Parameters:
- *      bddmgr: The BDD Manager
- *      nodeIdx: The BDD Node identified
- *      timeStart: The first time instant for which the reliability curve is computed
- *      numSteps: The number of time instants for which the reliability curve is computed
- *
- * Return (double *):
- *  The cached reliability curve of this BDD Node is successful, NULL otherwise
- */
-static FUNCTION_TARGET("+simd") double *rbdKooNBddNeon(struct rbdKooNBddData *data, int nodeIdx, unsigned int timeStart, unsigned int numSteps)
-{
-    double *nodeValues;
-    unsigned char *computedNodes;
-    double *high;
-    double *low;
-    double *rel;
-    struct bddnode *node;
-    unsigned int tIdx;
-
-    /* Retrieve the values array associated with the current BDD Node */
-    nodeValues = bddGetValues(data->bddmgr, nodeIdx, data->batchIdx);
-
-    /* If the BDD Node has been already evaluated, then immediately return its reliability */
-    computedNodes = bddGetComputed(data->bddmgr, data->batchIdx);
-    if (computedNodes[nodeIdx]) {
-        return nodeValues;
-    }
-
-    /* Retrieve the BDD Node */
-    node = &data->bddmgr->nodes[nodeIdx];
-
-    /* Recursively evaluate the reliability of the high part of the current BDD Node */
-    high = rbdKooNBddNeon(data, node->high, timeStart, numSteps);
-    if (high == NULL) {
-        return NULL;
-    }
-    /* Recursively evaluate the reliability of the low part of the current BDD Node */
-    low  = rbdKooNBddNeon(data, node->low, timeStart, numSteps);
-    if (low == NULL) {
-        return NULL;
-    }
-
-    /* Retrieve the reliability curve associated with the variable */
-    rel = &data->bddmgr->vars[node->var].reliability[timeStart];
-
-    /* For each time instant to be evaluated (blocks of 2 time instants)... */
-    for (tIdx = 0; (tIdx + V2D) <= numSteps; tIdx += V2D) {
-        /* Compute the (cached) reliability curve associated with the current BDD Node */
-        rbdKooNBddStepV2dNeon(&rel[tIdx], &high[tIdx], &low[tIdx], &nodeValues[tIdx]);
-    }
-    /* Is 1 time instant remaining? */
-    if (tIdx < numSteps) {
-        /* Compute the (cached) reliability curve associated with the current BDD Node */
-        rbdKooNBddStepV1dNeon(&rel[tIdx], &high[tIdx], &low[tIdx], &nodeValues[tIdx]);
-    }
-
-    /* Set the BDD Node as already evaluated */
-    computedNodes[nodeIdx] = 1;
-
-    return nodeValues;
 }
 
 

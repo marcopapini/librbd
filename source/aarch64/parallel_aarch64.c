@@ -57,9 +57,11 @@ HIDDEN void *rbdParallelGenericWorker(void *arg)
     /* Retrieve Parallel RBD data */
     data = (struct rbdParallelData *)arg;
 
+#if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
         return rbdParallelGenericWorkerSve(data);
     }
+#endif /* !defined(COMPILER_VS) */
 
     return rbdParallelGenericWorkerNeon(data);
 }
@@ -93,11 +95,14 @@ HIDDEN void *rbdParallelIdenticalWorker(void *arg)
     /* Retrieve Parallel RBD data */
     data = (struct rbdParallelData *)arg;
 
+#if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
         return rbdParallelIdenticalWorkerSve(data);
     }
+#endif /* !defined(COMPILER_VS) */
 
     return rbdParallelIdenticalWorkerNeon(data);
 }
+
 
 #endif /* defined(ARCH_AARCH64) && CPU_ENABLE_SIMD != 0 */

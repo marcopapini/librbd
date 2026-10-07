@@ -23,14 +23,13 @@
 #include "../../generic/rbd_internal_generic.h"
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
+#if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../parallel_aarch64.h"
 
 
-#if !defined(COMPILER_VS)
 static void rbdParallelGenericStepVNdSve(svbool_t pg, struct rbdParallelData *data, unsigned int time);
 static void rbdParallelIdenticalStepVNdSve(svbool_t pg, struct rbdParallelData *data, unsigned int time);
-#endif /* !defined(COMPILER_VS) */
 
 
 /**
@@ -56,7 +55,6 @@ static void rbdParallelIdenticalStepVNdSve(svbool_t pg, struct rbdParallelData *
  */
 HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelGenericWorkerSve(struct rbdParallelData *data)
 {
-#if !defined(COMPILER_VS)
     unsigned int batchSize;
     unsigned int time;
     unsigned int vectorSize;
@@ -85,7 +83,6 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelGenericWorkerSve(struct rbdParal
         /* Increment current time instant */
         time += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 
     return NULL;
 }
@@ -113,7 +110,6 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelGenericWorkerSve(struct rbdParal
  */
 HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelIdenticalWorkerSve(struct rbdParallelData *data)
 {
-#if !defined(COMPILER_VS)
     unsigned int batchSize;
     unsigned int time;
     unsigned int vectorSize;
@@ -142,12 +138,11 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelIdenticalWorkerSve(struct rbdPar
         /* Increment current time instant */
         time += vectorSize;
     }
-#endif /* !defined(COMPILER_VS) */
 
     return NULL;
 }
 
-#if !defined(COMPILER_VS)
+
 /**
  * rbdParallelGenericStepVNdSve
  *
@@ -233,7 +228,7 @@ static FUNCTION_TARGET("+sve") void rbdParallelIdenticalStepVNdSve(svbool_t pg, 
     /* Cap the computed reliability and set it into output array */
     svst1(pg, &data->output[time], capReliabilityVNdSve(pg, vNdRes));
 }
+
+
 #endif /* !defined(COMPILER_VS) */
-
-
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */

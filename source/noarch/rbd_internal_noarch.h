@@ -24,9 +24,6 @@
 
 
 #define S1D                         (1)         /* Scalar of 1 double (64 bit)          */
-#define V2D                         (2)         /* Vector of 2 doubles (128bit)         */
-#define V4D                         (4)         /* Vector of 4 doubles (256bit)         */
-#define V8D                         (8)         /* Vector of 8 doubles (512bit)         */
 
 
 /**
@@ -50,7 +47,11 @@
  * Return (double):
  *  Reliability within accepted bounds
  */
-double capReliabilityS1d(double s1dR);
+static inline ALWAYS_INLINE double capReliabilityS1d(double s1dR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return fmin(fmax(0.0, s1dR), 1.0);
+}
 
 
 #endif /* RBD_INTERNAL_NOARCH_H_ */

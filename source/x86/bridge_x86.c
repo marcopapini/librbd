@@ -100,4 +100,5 @@ HIDDEN void *rbdBridgeIdenticalWorker(void *arg)
     return rbdBridgeIdenticalWorkerNoarch(data);
 }
 
+
 #endif /* defined(ARCH_X86) && CPU_ENABLE_SIMD != 0 */

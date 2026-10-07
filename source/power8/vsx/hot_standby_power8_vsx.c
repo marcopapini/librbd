@@ -80,6 +80,7 @@ HIDDEN void *rbdHotStandbyWorkerVsx(struct rbdHotStandbyData *data)
     return NULL;
 }
 
+
 /**
  * rbdHotStandbyStepV2dVsx
  *

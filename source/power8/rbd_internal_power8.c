@@ -33,32 +33,4 @@ VARIABLE_TARGET("vsx") const double64x2 v2dTwos = {2.0, 2.0};
 VARIABLE_TARGET("vsx") const double64x2 v2dHalfs = {0.5, 0.5};
 
 
-/**
- * capReliabilityV2dVsx
- *
- * Cap reliability to accepted bounds [0.0, 1.0] with POWER8 VSX 128bit
- *
- * Input:
- *      double64x2 v2dR
- *
- * Output:
- *      None
- *
- * Description:
- *  This function caps the provided reliability (vector of 2 values, double-precision FP)
- *      to the accepted bounds exploiting POWER8 VSX 128bit
- *
- * Parameters:
- *      v2dR: Reliability
- *
- * Return (double64x2):
- *  Reliability within accepted bounds
- */
-HIDDEN FUNCTION_TARGET("vsx") double64x2 capReliabilityV2dVsx(double64x2 v2dR)
-{
-    /* Cap computed reliability to accepted bounds [0, 1] */
-    return vec_min(vec_max(v2dZeros, v2dR), v2dOnes);
-}
-
-
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */

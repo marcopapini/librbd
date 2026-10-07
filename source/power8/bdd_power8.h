@@ -1,6 +1,6 @@
 /*
- *  Component: rbd_internal_noarch.h
- *  Internal APIs used by RBD library - Platform-independent implementation
+ *  Component: bdd_power8.h
+ *  Binary Decision Diagram (BDD) RBD management - POWER8 platform-specific implementation
  *
  *  librbd - Reliability Block Diagrams evaluation library
  *  Copyright (C) 2020-2026 by Marco Papini <papini.m@gmail.com>
@@ -19,35 +19,18 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+#ifndef BDD_POWER8_H_
+#define BDD_POWER8_H_
 
-#include "rbd_internal_noarch.h"
 
 #include "../generic/rbd_internal_generic.h"
+#include "../bdd.h"
 
 
-/**
- * capReliabilityS1d
- *
- * Cap reliability to accepted bounds [0.0, 1.0]
- *
- * Input:
- *      double s1dR
- *
- * Output:
- *      None
- *
- * Description:
- *  This function caps the provided reliability (scalar value, double-precision FP)
- *      to the accepted bounds
- *
- * Parameters:
- *      s1dR: Reliability
- *
- * Return (double):
- *  Reliability within accepted bounds
- */
-HIDDEN double capReliabilityS1d(double s1dR)
-{
-    /* Cap computed reliability to accepted bounds [0, 1] */
-    return fmin(fmax(0.0, s1dR), 1.0);
-}
+#if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
+/* Platform-specific functions for POWER8 VSX instruction set */
+void *rbdBddWorkerVsx(struct rbdBddData *data);
+#endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */
+
+
+#endif /* BDD_POWER8_H_ */

@@ -37,8 +37,9 @@
 #include <string.h>
 
 
+#define V2D                     (2)         /* Vector of 2 doubles (128bit)                         */
 #if !defined(COMPILER_VS)
-#define SVE_MAX_VECTOR_SIZE     256         /* AArch64 SVE supports vectors of 2048 bits (256 bytes) */
+#define SVE_MAX_VECTOR_SIZE     (256)       /* AArch64 SVE supports vectors of 256 bytes (2048bit)  */
 #endif /* !defined(COMPILER_VS) */
 
 
@@ -68,13 +69,6 @@ extern const float64x1_t v1dMinusTwos;
 extern const float64x1_t v1dHalfs;
 
 
-float64x2_t capReliabilityV2dNeon(float64x2_t v2dR);
-float64x1_t capReliabilityV1dNeon(float64x1_t v1dR);
-#if !defined(COMPILER_VS)
-svfloat64_t capReliabilityVNdSve(svbool_t pg, svfloat64_t vNdR);
-#endif /* !defined(COMPILER_VS) */
-
-
 /**
  * initKooNRecursionData
  *
@@ -95,11 +89,96 @@ svfloat64_t capReliabilityVNdSve(svbool_t pg, svfloat64_t vNdR);
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
     unsigned long long alignAddr;
-    memset(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
+    RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
     alignAddr = ((unsigned long long)(&data->buff) + sizeof(float64x2_t) - 1) & ~(sizeof(float64x2_t) - 1);
     data->s1dR = (double *)alignAddr;
     data->v1dR = (float64x1_t *)alignAddr;
     data->v2dR = (float64x2_t *)alignAddr;
+}
+
+/**
+ * capReliabilityV2dNeon
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with AArch64 NEON 128bit
+ *
+ * Input:
+ *      float64x2_t v2dR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of 2 values, double-precision FP)
+ *      to the accepted bounds exploiting AArch64 NEON 128bit
+ *
+ * Parameters:
+ *      v2dR: Reliability
+ *
+ * Return (float64x2_t):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("+simd") float64x2_t capReliabilityV2dNeon(float64x2_t v2dR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return vminnmq_f64(vmaxnmq_f64(v2dZeros, v2dR), v2dOnes);
+}
+
+/**
+ * capReliabilityV1dNeon
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with AArch64 NEON 64bit
+ *
+ * Input:
+ *      float64_t v2dR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of 1 value, double-precision FP)
+ *      to the accepted bounds exploiting AArch64 NEON 64bit
+ *
+ * Parameters:
+ *      v1dR: Reliability
+ *
+ * Return (float64_t):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("+simd") float64x1_t capReliabilityV1dNeon(float64x1_t v1dR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return vminnm_f64(vmaxnm_f64(v1dZeros, v1dR), v1dOnes);
+}
+
+#if !defined(COMPILER_VS)
+
+/**
+ * capReliabilityVNdSve
+ *
+ * Cap reliability to accepted bounds [0.0, 1.0] with AArch64 SVE
+ *
+ * Input:
+ *      svbool_t pg
+ *      svfloat64_t vNdR
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function caps the provided reliability (vector of N values, double-precision FP)
+ *      to the accepted bounds exploiting AArch64 SVE
+ *
+ * Parameters:
+ *      pg: SVE Predicate for lane access
+ *      vNdR: Reliability
+ *
+ * Return (svfloat64_t):
+ *  Reliability within accepted bounds
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("+sve") svfloat64_t capReliabilityVNdSve(svbool_t pg, svfloat64_t vNdR)
+{
+    /* Cap computed reliability to accepted bounds [0, 1] */
+    return svminnm_f64_x(pg, svmaxnm_f64_x(pg, vNdR, svdup_f64(0.0)), svdup_f64(1.0));
 }
 
 
@@ -124,6 +203,8 @@ static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShan
  *  1 if SVE instruction set is available, 0 otherwise
  */
 unsigned int aarch64SveSupported(void);
+
+#endif /* !defined(COMPILER_VS) */
 
 /**
  * retrieveAarch64CpuInfo

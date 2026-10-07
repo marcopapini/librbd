@@ -138,6 +138,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdParallelIdenticalWorkerRvv(struct rbd
     return NULL;
 }
 
+
 /**
  * rbdParallelGenericStepVNdRvv
  *
