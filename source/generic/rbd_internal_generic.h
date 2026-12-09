@@ -50,7 +50,7 @@
 #define RBD_MEMCPY(dst, src, size)      __builtin_memcpy((dst), (src), (size))
 #define RBD_MEMMOVE(dst, val, size)     __builtin_memmove((dst), (val), (size))
 #define RBD_MEMSET(dst, val, size)      __builtin_memset((dst), (val), (size))
-#define RBD_STRDUP(str)                 strdup((str))
+#define RBD_STRDUP(str)                 __builtin_strdup((str))
 #else
 #define RBD_MEMCPY(dst, src, size)      memcpy((dst), (src), (size))
 #define RBD_MEMMOVE(dst, val, size)     memmove((dst), (val), (size))
