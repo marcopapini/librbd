@@ -105,7 +105,7 @@ static const rbdDim rbdStandbyTests[] = {
 #define STANDBY_PSWITCH         0.95
 #endif
 
-#if defined(TEST_COLD_STANDBY)
+#if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY)
 #define DELTA_T                 1.0
 #endif
 
@@ -258,7 +258,7 @@ static inline void timeDiff(struct timespec *start, struct timespec *end, struct
         diff->tv_nsec = 1000000000 - start->tv_nsec + end->tv_nsec;
     }
     else {
-        diff->tv_sec = end->tv_sec - start->tv_sec + 1;
+        diff->tv_sec = end->tv_sec - start->tv_sec;
         diff->tv_nsec = 0;
     }
 }
@@ -968,7 +968,7 @@ int main(int argc, char **argv)
         for (jj = 0; jj < NUM_RUNS; ++jj) {
             printf("Cold Standby experiment %d (%d/%lu) - Times %d\n", jj+1, ii+1, (unsigned long)NUM_STANDBY_EXPERIMENTS, rbdStandbyTests[ii].numTimes);
             clock_gettime(CLOCK_MONOTONIC, &start);
-            rbdColdStandby(&relMat[0], output, RBD_HOT_STANDBY_COMPONENTS, rbdStandbyTests[ii].numTimes, DELTA_T);
+            rbdColdStandby(&relMat[0], output, RBD_COLD_STANDBY_COMPONENTS, rbdStandbyTests[ii].numTimes, DELTA_T);
             clock_gettime(CLOCK_MONOTONIC, &now);
             if (jj == 0) {
                 snprintf(filename, sizeof(filename), "out_cold_standby_gen_%dx%d.txt", rbdStandbyTests[ii].numComponents, rbdStandbyTests[ii].numTimes);
