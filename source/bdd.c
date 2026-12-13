@@ -568,11 +568,14 @@ EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
             /* Create the RBD BDD Worker thread */
             if (createThread(threadHandles, idx - 1, &rbdBddWorker, &bddData[idx]) < 0) {
                 res = -1;
+                break;
             }
         }
 
-        /* Directly invoke the RBD BDD Worker */
-        (void)rbdBddWorker(&bddData[0]);
+        if (res == 0) {
+            /* Directly invoke the RBD BDD Worker */
+            (void)rbdBddWorker(&bddData[0]);
+        }
 
         /* Wait for created threads completion */
         for(idx = 1; idx < numCores; ++idx) {

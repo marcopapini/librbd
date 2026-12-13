@@ -37,6 +37,12 @@
 
 
 #if CPU_SMP != 0
+struct winThreadHandle
+{
+    HANDLE thread;
+    unsigned char valid;
+};
+
 struct winThreadData
 {
     fpWorker fpWorker;
@@ -73,7 +79,7 @@ static DWORD WINAPI threadEntryPoint(LPVOID args);
  * Return:
  *  None
  */
-static inline ALWAYS_INLINE prefetch(void *address)
+static inline ALWAYS_INLINE void prefetch(void *address)
 {
     WIN32_MEMORY_RANGE_ENTRY entry;
 
@@ -163,10 +169,14 @@ HIDDEN void compilerPrefetchWrite(void *address)
  */
 HIDDEN void *allocateThreadHandles(unsigned int numThreads)
 {
-    HANDLE *threadHandles;
+    struct winThreadHandle *threadHandles;
 
-    /* Allocate thread handles (Windows model) */
-    threadHandles = (HANDLE *)malloc(sizeof(HANDLE) * numThreads);
+    if (numThreads == 0U) {
+        return NULL;
+    }
+
+    /* Allocate zero-initialized thread handles (Windows model) */
+    threadHandles = (struct winThreadHandle *)calloc(numThreads, sizeof(struct winThreadHandle));
 
     return threadHandles;
 }
@@ -200,8 +210,11 @@ HIDDEN void *allocateThreadHandles(unsigned int numThreads)
 HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fpWorker, void *args)
 {
     struct winThreadData *data;
+    struct winThreadHandle *pHandles;
     HANDLE thread;
-    HANDLE *pHandles = (HANDLE *)threadHandles;
+
+    pHandles = (struct winThreadHandle *)threadHandles;
+    pHandles[threadIdx].valid = 0U;
 
     /* Allocate Windows thread data structure (Windows model) */
     data = (struct winThreadData *)malloc(sizeof(struct winThreadData));
@@ -215,9 +228,12 @@ HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fp
     /* Create the RBD Worker thread (Windows model) */
     thread = CreateThread(NULL, 0, &threadEntryPoint, data, 0, NULL);
     if (thread == NULL) {
+        free(data);
         return -1;
     }
-    pHandles[threadIdx] = thread;
+
+    pHandles[threadIdx].thread = thread;
+    pHandles[threadIdx].valid = 1U;
     return 0;
 }
 
@@ -245,10 +261,17 @@ HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fp
  */
 HIDDEN void waitThread(void *threadHandles, unsigned int threadIdx)
 {
-    HANDLE *pHandles = (HANDLE *)threadHandles;
+    struct winThreadHandle *pHandles;
 
-    /* Wait for RBD Worker thread completion (Windows model) */
-    (void)WaitForSingleObject(pHandles[threadIdx], INFINITE);
+    pHandles = (struct winThreadHandle *)threadHandles;
+
+    /* Wait and release kernel handle only if the thread was actually created (Windows model) */
+    if (pHandles[threadIdx].valid != 0U) {
+        (void)WaitForSingleObject(pHandles[threadIdx].thread, INFINITE);
+        (void)CloseHandle(pHandles[threadIdx].thread);
+        pHandles[threadIdx].thread = NULL;
+        pHandles[threadIdx].valid = 0U;
+    }
 }
 
 /**

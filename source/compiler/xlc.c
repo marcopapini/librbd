@@ -31,6 +31,16 @@
 
 
 /**
+ * Data structure for POSIX thread handles
+ */
+struct pthreadHandle
+{
+    pthread_t thread;                       /* POSIX thread handle */
+    unsigned char valid;                    /* POSIX thread handle validity flag */
+};
+
+
+/**
  * allocateThreadHandles
  *
  * Allocate memory for the requested thread handles
@@ -52,10 +62,14 @@
  */
 HIDDEN void *allocateThreadHandles(unsigned int numThreads)
 {
-    pthread_t *threadHandles;
+    struct pthreadHandle *threadHandles;
 
-    /* Allocate thread handles (pthread model) */
-    threadHandles = (pthread_t *)malloc(sizeof(pthread_t) * numThreads);
+    if (numThreads == 0U) {
+        return NULL;
+    }
+
+    /* Allocate zero-initialized thread handles (pthread model) */
+    threadHandles = (struct pthreadHandle *)calloc(numThreads, sizeof(struct pthreadHandle));
 
     return threadHandles;
 }
@@ -88,12 +102,16 @@ HIDDEN void *allocateThreadHandles(unsigned int numThreads)
  */
 HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fpWorker, void *args)
 {
-    pthread_t *pHandles = (pthread_t *)threadHandles;
+    struct pthreadHandle *pHandles;
+
+    pHandles = (struct pthreadHandle *)threadHandles;
+    pHandles[threadIdx].valid = 0U;
 
     /* Create the RBD Worker thread (pthread model) */
-    if (pthread_create(&pHandles[threadIdx], NULL, fpWorker, args) < 0) {
+    if (pthread_create(&pHandles[threadIdx].thread, NULL, fpWorker, args) != 0) {
         return -1;
     }
+    pHandles[threadIdx].valid = 1U;
     return 0;
 }
 
@@ -121,10 +139,16 @@ HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fp
  */
 HIDDEN void waitThread(void *threadHandles, unsigned int threadIdx)
 {
-    pthread_t *pHandles = (pthread_t *)threadHandles;
+    struct pthreadHandle *pHandles;
 
-    /* Wait for RBD Worker thread completion (pthread model) */
-    (void)pthread_join(pHandles[threadIdx], NULL);
+    pHandles = (struct pthreadHandle *)threadHandles;
+
+    /* Wait only if the thread in this slot was actually created */
+    if (pHandles[threadIdx].valid != 0U) {
+        /* Wait for RBD Worker thread completion (pthread model) */
+        (void)pthread_join(pHandles[threadIdx].thread, NULL);
+        pHandles[threadIdx].valid = 0U;
+    }
 }
 
 #endif /* CPU_SMP != 0 */

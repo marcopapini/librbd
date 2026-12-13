@@ -180,19 +180,22 @@ static int rbdBridgeInternal(double *reliabilities, double *output, unsigned cha
             /* Create the Bridge RBD Worker thread */
             if (createThread(threadHandles, idx - 1, fpWorker, &data[idx]) < 0) {
                 res = -1;
+                break;
             }
         }
 
-        /* Prepare Bridge RBD data structure */
-        data[0].batchIdx = 0;
-        data[0].numCores = numCores;
-        data[0].reliabilities = reliabilities;
-        data[0].output = output;
-        data[0].numComponents = numComponents;
-        data[0].numTimes = numTimes;
+        if (res == 0) {
+            /* Prepare Bridge RBD data structure */
+            data[0].batchIdx = 0;
+            data[0].numCores = numCores;
+            data[0].reliabilities = reliabilities;
+            data[0].output = output;
+            data[0].numComponents = numComponents;
+            data[0].numTimes = numTimes;
 
-        /* Directly invoke the Bridge RBD Worker */
-        (void)(*fpWorker)(&data[0]);
+            /* Directly invoke the Bridge RBD Worker */
+            (void)(*fpWorker)(&data[0]);
+        }
 
         /* Wait for created threads completion */
         for (idx = 1; idx < numCores; ++idx) {

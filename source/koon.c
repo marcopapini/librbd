@@ -590,21 +590,24 @@ static int rbdKooNGenericShannon(double *reliabilities, double *output, unsigned
             /* Create the generic KooN RBD Worker thread */
             if (createThread(threadHandles, idx - 1, &rbdKooNGenericShannonWorker, &koonData[idx]) < 0) {
                 res = -1;
+                break;
             }
         }
 
-        /* Prepare generic KooN RBD koonData structure */
-        koonData[0].batchIdx = 0;
-        koonData[0].numCores = numCores;
-        koonData[0].reliabilities = reliabilities;
-        koonData[0].output = output;
-        koonData[0].numComponents = numComponents;
-        koonData[0].minComponents = minComponents;
-        koonData[0].numTimes = numTimes;
-        initKooNRecursionData(&koonData[0].recur);
+        if (res == 0) {
+            /* Prepare generic KooN RBD koonData structure */
+            koonData[0].batchIdx = 0;
+            koonData[0].numCores = numCores;
+            koonData[0].reliabilities = reliabilities;
+            koonData[0].output = output;
+            koonData[0].numComponents = numComponents;
+            koonData[0].minComponents = minComponents;
+            koonData[0].numTimes = numTimes;
+            initKooNRecursionData(&koonData[0].recur);
 
-        /* Directly invoke the KooN RBD Worker */
-        (void)rbdKooNGenericShannonWorker(&koonData[0]);
+            /* Directly invoke the KooN RBD Worker */
+            (void)rbdKooNGenericShannonWorker(&koonData[0]);
+        }
 
         /* Wait for created threads completion */
         for(idx = 1; idx < numCores; ++idx) {
@@ -881,22 +884,25 @@ static int rbdKooNIdenticalBinomial(double *reliabilities, double *output, unsig
             /* Create the identical KooN RBD Worker thread */
             if (createThread(threadHandles, idx - 1, &rbdKooNIdenticalWorker, &koonData[idx]) < 0) {
                 res = -1;
+                break;
             }
         }
 
-        /* Prepare identical KooN RBD data structure */
-        koonData[0].batchIdx = 0;
-        koonData[0].numCores = numCores;
-        koonData[0].reliabilities = reliabilities;
-        koonData[0].output = output;
-        koonData[0].numComponents = numComponents;
-        koonData[0].minComponents = minComponents;
-        koonData[0].bComputeUnreliability = bComputeUnreliability;
-        koonData[0].numTimes = numTimes;
-        koonData[0].nCi = &nCi[0];
+        if (res == 0) {
+            /* Prepare identical KooN RBD data structure */
+            koonData[0].batchIdx = 0;
+            koonData[0].numCores = numCores;
+            koonData[0].reliabilities = reliabilities;
+            koonData[0].output = output;
+            koonData[0].numComponents = numComponents;
+            koonData[0].minComponents = minComponents;
+            koonData[0].bComputeUnreliability = bComputeUnreliability;
+            koonData[0].numTimes = numTimes;
+            koonData[0].nCi = &nCi[0];
 
-        /* Directly invoke the identical KooN RBD Worker */
-        (void)rbdKooNIdenticalWorker(&koonData[0]);
+            /* Directly invoke the identical KooN RBD Worker */
+            (void)rbdKooNIdenticalWorker(&koonData[0]);
+        }
 
         /* Wait for created threads completion */
         for (idx = 1; idx < numCores; ++idx) {

@@ -132,22 +132,25 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
             /* Create the Hot Stand-by RBD Worker thread */
             if (createThread(threadHandles, idx - 1, &rbdHotStandbyWorker, &data[idx]) < 0) {
                 res = -1;
+                break;
             }
         }
 
-        /* Prepare Hot Stand-by RBD data structure */
-        data[0].batchIdx = 0;
-        data[0].numCores = numCores;
-        data[0].primaryReliability = &reliabilities[0];
-        data[0].primaryFailureDensity = primaryFailureDensity;
-        data[0].standbyReliability = &reliabilities[numTimes];
-        data[0].switchReliability = &reliabilities[numTimes * 2];
-        data[0].output = output;
-        data[0].numTimes = numTimes;
-        data[0].deltaT = deltaT;
+        if (res == 0) {
+            /* Prepare Hot Stand-by RBD data structure */
+            data[0].batchIdx = 0;
+            data[0].numCores = numCores;
+            data[0].primaryReliability = &reliabilities[0];
+            data[0].primaryFailureDensity = primaryFailureDensity;
+            data[0].standbyReliability = &reliabilities[numTimes];
+            data[0].switchReliability = &reliabilities[numTimes * 2];
+            data[0].output = output;
+            data[0].numTimes = numTimes;
+            data[0].deltaT = deltaT;
 
-        /* Directly invoke the Hot Stand-by RBD Worker */
-        (void)rbdHotStandbyWorker(&data[0]);
+            /* Directly invoke the Hot Stand-by RBD Worker */
+            (void)rbdHotStandbyWorker(&data[0]);
+        }
 
         /* Wait for created threads completion */
         for (idx = 1; idx < numCores; ++idx) {
