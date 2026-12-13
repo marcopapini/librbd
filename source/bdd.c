@@ -261,6 +261,10 @@ EXTERN void bddFree(struct bdd *bdd)
 {
     unsigned int idx;
 
+    if (bdd == NULL) {
+        return;
+    }
+
     /* Free all allocated memory of the BDD Manager */
     if (bdd->nodes != NULL) {
         free(bdd->nodes);
@@ -354,6 +358,7 @@ EXTERN int bddAddVar(struct bdd *bdd, const char *name, double *reliability)
     /* Populate the BDD Variable */
     bdd->vars[newIdx].name = RBD_STRDUP(name);
     if (bdd->vars[newIdx].name == NULL) {
+        --bdd->numVars;
         return -1;
     }
     bdd->vars[newIdx].index = newIdx;
@@ -516,6 +521,8 @@ EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
             /* Ensure that the pool of values is correctly freed */
             bddFreePool(&bddData[idx]);
         }
+        /* Free RBD BDD Data structure array */
+        free(bddData);
         return -1;
     }
 #else
@@ -546,6 +553,12 @@ EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
         /* Allocate Thread ID array, return -1 in case of allocation failure */
         threadHandles = allocateThreadHandles(numCores - 1);
         if (threadHandles == NULL) {
+            /* For each available core... */
+            for (idx = 0; idx < numCores; ++idx) {
+                /* Ensure that the pool of values is correctly freed */
+                bddFreePool(&bddData[idx]);
+            }
+            /* Free RBD BDD Data structure array */
             free(bddData);
             return -1;
         }
@@ -575,8 +588,16 @@ EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 
+    /* For each available core... */
+    for (idx = 0; idx < numCores; ++idx) {
+        /* Ensure that the pool of values is correctly freed */
+        bddFreePool(&bddData[idx]);
+    }
     /* Free RBD BDD Data structure array */
     free(bddData);
+#else
+    /* Ensure that the pool of values is correctly freed */
+    bddFreePool(&bddData[0]);
 #endif /* CPU_SMP */
 
     return res;
@@ -1003,8 +1024,10 @@ static void bddFreePool(struct rbdBddData *data)
     /* Free the pool of values if it has been already allocated */
     if (data->valuePool) {
         free(data->valuePool);
+        data->valuePool = NULL;
     }
     if (data->computedPool) {
         free(data->computedPool);
+        data->computedPool = NULL;
     }
 }
