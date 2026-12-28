@@ -49,10 +49,10 @@ static void rbdSeriesIdenticalStepS1d(struct rbdSeriesData *data, unsigned int t
  *      arg: this parameter shall be the pointer to a Series RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Series RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesGenericWorker(void *arg)
+HIDDEN int rbdSeriesGenericWorker(void *arg)
 {
     struct rbdSeriesData *data;
 
@@ -81,10 +81,10 @@ HIDDEN void *rbdSeriesGenericWorker(void *arg)
  *      arg: this parameter shall be the pointer to a Series RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Series RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesIdenticalWorker(void *arg)
+HIDDEN int rbdSeriesIdenticalWorker(void *arg)
 {
     struct rbdSeriesData *data;
 
@@ -113,10 +113,10 @@ HIDDEN void *rbdSeriesIdenticalWorker(void *arg)
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesGenericWorkerNoarch(struct rbdSeriesData *data)
+HIDDEN int rbdSeriesGenericWorkerNoarch(struct rbdSeriesData *data)
 {
     unsigned int time;
 
@@ -131,7 +131,7 @@ HIDDEN void *rbdSeriesGenericWorkerNoarch(struct rbdSeriesData *data)
         time += data->numCores;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -152,10 +152,10 @@ HIDDEN void *rbdSeriesGenericWorkerNoarch(struct rbdSeriesData *data)
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesIdenticalWorkerNoarch(struct rbdSeriesData *data)
+HIDDEN int rbdSeriesIdenticalWorkerNoarch(struct rbdSeriesData *data)
 {
     unsigned int time;
 
@@ -170,7 +170,7 @@ HIDDEN void *rbdSeriesIdenticalWorkerNoarch(struct rbdSeriesData *data)
         time += data->numCores;
     }
 
-    return NULL;
+    return 0;
 }
 
 

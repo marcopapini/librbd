@@ -45,10 +45,10 @@
  * Parameters:
  *      data: Unreliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdUnreliabilityWorkerAvx512f(struct rbdUnreliabilityData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdUnreliabilityWorkerAvx512f(struct rbdUnreliabilityData *data)
 {
     unsigned int time;
     __m512d v8dRes;
@@ -79,7 +79,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdUnreliabilityWorkerAvx512f(struct rbd
         _mm512_mask_storeu_pd(&data->unreliability[time], mask, capReliabilityVNdAvx512f(mask, v8dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -100,10 +100,10 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdUnreliabilityWorkerAvx512f(struct rbd
  * Parameters:
  *      data: Reliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdReliabilitySumWorkerAvx512f(struct rbdReliabilityData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdReliabilitySumWorkerAvx512f(struct rbdReliabilityData *data)
 {
     unsigned int time;
     __m512d v8dRes;
@@ -138,7 +138,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdReliabilitySumWorkerAvx512f(struct rb
         _mm512_mask_storeu_pd(&data->output[time], mask, capReliabilityVNdAvx512f(mask, v8dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 

@@ -29,11 +29,11 @@
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for AArch64 NEON instruction set */
-void *rbdHotStandbyWorkerNeon(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerNeon(struct rbdHotStandbyData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
 #if !defined(COMPILER_VS)
-void *rbdHotStandbyWorkerSve(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerSve(struct rbdHotStandbyData *data);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 

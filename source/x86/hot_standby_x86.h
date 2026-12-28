@@ -29,7 +29,7 @@
 
 #if (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for x86 SSE2 instruction set */
-void *rbdHotStandbyWorkerSse2(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerSse2(struct rbdHotStandbyData *data);
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
 
 

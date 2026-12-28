@@ -29,8 +29,8 @@
 
 #if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for POWER8 VSX instruction set */
-void *rbdBridgeGenericWorkerVsx(struct rbdBridgeData *data);
-void *rbdBridgeIdenticalWorkerVsx(struct rbdBridgeData *data);
+int rbdBridgeGenericWorkerVsx(struct rbdBridgeData *data);
+int rbdBridgeIdenticalWorkerVsx(struct rbdBridgeData *data);
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */
 
 

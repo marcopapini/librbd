@@ -134,10 +134,10 @@ static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") void rbdBddStepV1dVsx(double 
  * Parameters:
  *      data: RBD BDD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBddWorkerVsx(struct rbdBddData *data)
+HIDDEN int rbdBddWorkerVsx(struct rbdBddData *data)
 {
     unsigned int time;
     unsigned int steps;
@@ -155,7 +155,7 @@ HIDDEN void *rbdBddWorkerVsx(struct rbdBddData *data)
                (data->bdd->numNodes - BDD_NUM_TERMINAL) * sizeof(unsigned char));
         /* Recursively compute reliability of the RBD system using the BDD at current batch */
         if (rbdBddVsx(data, data->bdd->root, time, steps) == NULL) {
-            return NULL;
+            return -1;
         }
         /* Copy reliability computed with BDD to output */
         reliability = bddGetValues(data, data->bdd->root);
@@ -164,7 +164,7 @@ HIDDEN void *rbdBddWorkerVsx(struct rbdBddData *data)
         time += (data->numCores * BDD_WINDOW_SIZE);
     }
 
-    return NULL;
+    return 0;
 }
 
 

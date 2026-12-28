@@ -29,13 +29,13 @@
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for AArch64 NEON instruction set */
-void *rbdParallelGenericWorkerNeon(struct rbdParallelData *data);
-void *rbdParallelIdenticalWorkerNeon(struct rbdParallelData *data);
+int rbdParallelGenericWorkerNeon(struct rbdParallelData *data);
+int rbdParallelIdenticalWorkerNeon(struct rbdParallelData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
 #if !defined(COMPILER_VS)
-void *rbdParallelGenericWorkerSve(struct rbdParallelData *data);
-void *rbdParallelIdenticalWorkerSve(struct rbdParallelData *data);
+int rbdParallelGenericWorkerSve(struct rbdParallelData *data);
+int rbdParallelIdenticalWorkerSve(struct rbdParallelData *data);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 

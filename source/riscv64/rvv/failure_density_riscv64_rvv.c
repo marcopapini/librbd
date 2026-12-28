@@ -49,8 +49,11 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void rbdFailureDensityWorkerRvv(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdFailureDensityWorkerRvv(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     vfloat64m1_t vNdR;
     vfloat64m1_t vNdTmp;
@@ -77,6 +80,8 @@ HIDDEN FUNCTION_TARGET("arch=+v") void rbdFailureDensityWorkerRvv(double *reliab
         /* Increment current time instant */
         idx += vl;
     }
+
+    return 0;
 }
 
 

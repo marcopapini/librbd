@@ -49,10 +49,10 @@ static void rbdColdStandbyStepVNdSve(svbool_t pg, struct rbdColdStandbyData *dat
  * Parameters:
  *      data: Cold Stand-by RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdColdStandbyWorkerSve(struct rbdColdStandbyData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdColdStandbyWorkerSve(struct rbdColdStandbyData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -83,7 +83,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdColdStandbyWorkerSve(struct rbdColdStand
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 

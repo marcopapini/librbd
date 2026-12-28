@@ -51,20 +51,20 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN int rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     if (amd64Avx512fSupported()) {
-        rbdFailureDensityWorkerAvx512f(reliability, failureDensity, numTimes, deltaT);
-        return;
+        return rbdFailureDensityWorkerAvx512f(reliability, failureDensity, numTimes, deltaT);
     }
-
     if (amd64AvxSupported()) {
-        rbdFailureDensityWorkerAvx(reliability, failureDensity, numTimes, deltaT);
-        return;
+        return rbdFailureDensityWorkerAvx(reliability, failureDensity, numTimes, deltaT);
     }
 
-    rbdFailureDensityWorkerSse2(reliability, failureDensity, numTimes, deltaT);
+    return rbdFailureDensityWorkerSse2(reliability, failureDensity, numTimes, deltaT);
 }
 
 

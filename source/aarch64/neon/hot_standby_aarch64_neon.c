@@ -49,10 +49,10 @@ static void rbdHotStandbyStepV1dNeon(struct rbdHotStandbyData *data, unsigned in
  * Parameters:
  *      data: Hot Stand-by RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdHotStandbyWorkerNeon(struct rbdHotStandbyData *data)
+HIDDEN int rbdHotStandbyWorkerNeon(struct rbdHotStandbyData *data)
 {
     unsigned int time;
 
@@ -76,7 +76,7 @@ HIDDEN void *rbdHotStandbyWorkerNeon(struct rbdHotStandbyData *data)
         rbdHotStandbyStepV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

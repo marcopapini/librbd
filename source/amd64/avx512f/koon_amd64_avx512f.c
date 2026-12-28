@@ -52,10 +52,10 @@ static __m512d rbdKooNGenericShannonStepVNdAvx512f(__mmask8 mask, struct rbdKooN
  * Parameters:
  *      data: Fill KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNFillWorkerAvx512f(struct rbdKooNFillData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdKooNFillWorkerAvx512f(struct rbdKooNFillData *data)
 {
     unsigned int time;
     __m512d m512d;
@@ -79,7 +79,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNFillWorkerAvx512f(struct rbdKooNF
         _mm512_mask_storeu_pd(&data->output[time], mask, m512d);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -101,10 +101,10 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNFillWorkerAvx512f(struct rbdKooNF
  * Parameters:
  *      data: Generic KooN for Shannon Decomposition RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNGenericShannonWorkerAvx512f(struct rbdKooNGenericShannonData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdKooNGenericShannonWorkerAvx512f(struct rbdKooNGenericShannonData *data)
 {
     unsigned int time;
     __mmask8 mask;
@@ -130,7 +130,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNGenericShannonWorkerAvx512f(struc
         rbdKooNGenericShannonVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -152,10 +152,10 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNGenericShannonWorkerAvx512f(struc
  * Parameters:
  *      data: Identical KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNIdenticalWorkerAvx512f(struct rbdKooNIdenticalData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdKooNIdenticalWorkerAvx512f(struct rbdKooNIdenticalData *data)
 {
     unsigned int time;
     unsigned int alignSteps;
@@ -240,7 +240,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdKooNIdenticalWorkerAvx512f(struct rbd
         }
     }
 
-    return NULL;
+    return 0;
 }
 
 

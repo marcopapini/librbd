@@ -29,7 +29,7 @@
 
 #if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for POWER8 VSX instruction set */
-void *rbdHotStandbyWorkerVsx(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerVsx(struct rbdHotStandbyData *data);
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */
 
 

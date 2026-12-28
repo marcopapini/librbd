@@ -48,10 +48,13 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN int rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
-    rbdFailureDensityWorkerNoarch(reliability, failureDensity, numTimes, deltaT);
+    return rbdFailureDensityWorkerNoarch(reliability, failureDensity, numTimes, deltaT);
 }
 #endif /* defined(ARCH_UNKNOWN) || CPU_ENABLE_SIMD == 0 */
 
@@ -77,8 +80,11 @@ HIDDEN void rbdFailureDensityWorker(double *reliability, double *failureDensity,
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void rbdFailureDensityWorkerNoarch(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN int rbdFailureDensityWorkerNoarch(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     double s1dR;
     unsigned int idx;
@@ -92,4 +98,6 @@ HIDDEN void rbdFailureDensityWorkerNoarch(double *reliability, double *failureDe
         s1dR = (reliability[idx - 1] - reliability[idx]) / deltaT;
         failureDensity[idx] = fmax(0.0, s1dR);
     }
+
+    return 0;
 }

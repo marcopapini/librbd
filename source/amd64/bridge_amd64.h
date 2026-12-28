@@ -29,16 +29,16 @@
 
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for amd64 AVX instruction set */
-void *rbdBridgeGenericWorkerAvx(struct rbdBridgeData *data);
-void *rbdBridgeIdenticalWorkerAvx(struct rbdBridgeData *data);
+int rbdBridgeGenericWorkerAvx(struct rbdBridgeData *data);
+int rbdBridgeIdenticalWorkerAvx(struct rbdBridgeData *data);
 
 /* Platform-specific functions for amd64 FMA3 instruction set */
-void *rbdBridgeGenericWorkerFma3(struct rbdBridgeData *data);
-void *rbdBridgeIdenticalWorkerFma3(struct rbdBridgeData *data);
+int rbdBridgeGenericWorkerFma3(struct rbdBridgeData *data);
+int rbdBridgeIdenticalWorkerFma3(struct rbdBridgeData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
-void *rbdBridgeGenericWorkerAvx512f(struct rbdBridgeData *data);
-void *rbdBridgeIdenticalWorkerAvx512f(struct rbdBridgeData *data);
+int rbdBridgeGenericWorkerAvx512f(struct rbdBridgeData *data);
+int rbdBridgeIdenticalWorkerAvx512f(struct rbdBridgeData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

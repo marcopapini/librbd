@@ -40,13 +40,10 @@
 struct winThreadHandle
 {
     HANDLE thread;
-    unsigned char valid;
-};
-
-struct winThreadData
-{
     fpWorker fpWorker;
     void *args;
+    int result;
+    unsigned char valid;
 };
 #endif /* CPU_SMP != 0 */
 
@@ -209,26 +206,18 @@ HIDDEN void *allocateThreadHandles(unsigned int numThreads)
  */
 HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fpWorker, void *args)
 {
-    struct winThreadData *data;
     struct winThreadHandle *pHandles;
     HANDLE thread;
 
     pHandles = (struct winThreadHandle *)threadHandles;
+    pHandles[threadIdx].fpWorker = fpWorker;
+    pHandles[threadIdx].args = args;
+    pHandles[threadIdx].result = -1;
     pHandles[threadIdx].valid = 0U;
 
-    /* Allocate Windows thread data structure (Windows model) */
-    data = (struct winThreadData *)malloc(sizeof(struct winThreadData));
-    if (data == NULL) {
-        return -1;
-    }
-
-    data->fpWorker = fpWorker;
-    data->args = args;
-
     /* Create the RBD Worker thread (Windows model) */
-    thread = CreateThread(NULL, 0, &threadEntryPoint, data, 0, NULL);
+    thread = CreateThread(NULL, 0, &threadEntryPoint, &pHandles[threadIdx], 0, NULL);
     if (thread == NULL) {
-        free(data);
         return -1;
     }
 
@@ -256,23 +245,31 @@ HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fp
  *      threadHandles: array of thread handles
  *      threadIdx: index of requested thread
  *
- * Return:
- *  None
+ * Return (int):
+ *  0 if the worker thread succeeded, -1 otherwise
  */
-HIDDEN void waitThread(void *threadHandles, unsigned int threadIdx)
+HIDDEN int waitThread(void *threadHandles, unsigned int threadIdx)
 {
     struct winThreadHandle *pHandles;
+    DWORD waitRes;
 
     pHandles = (struct winThreadHandle *)threadHandles;
 
     /* Wait and release kernel handle only if the thread was actually created (Windows model) */
     if (pHandles[threadIdx].valid != 0U) {
-        (void)WaitForSingleObject(pHandles[threadIdx].thread, INFINITE);
+        waitRes = WaitForSingleObject(pHandles[threadIdx].thread, INFINITE);
         (void)CloseHandle(pHandles[threadIdx].thread);
         pHandles[threadIdx].thread = NULL;
         pHandles[threadIdx].valid = 0U;
+        if (waitRes != WAIT_OBJECT_0) {
+            return -1;
+        }
+        return pHandles[threadIdx].result;
     }
+
+    return -1;
 }
+
 
 /**
  * threadEntryPoint
@@ -289,18 +286,16 @@ HIDDEN void waitThread(void *threadHandles, unsigned int threadIdx)
  *  This function is the entry point of each thread created using Windows model
  *
  * Parameters:
- *      args: pointer to struct winThreadData provided as void *
+ *      args: pointer to struct winThreadHandle provided as LPVOID
  *
  * Return (DWORD):
  *  Always returns 0
  */
 static DWORD WINAPI threadEntryPoint(LPVOID args)
 {
-    struct winThreadData *data = (struct winThreadData *)args;
+    struct winThreadHandle *handle = (struct winThreadHandle *)args;
 
-    (void)(*data->fpWorker)(data->args);
-
-    free(data);
+    handle->result = (*handle->fpWorker)(handle->args);
 
     return 0;
 }

@@ -49,10 +49,10 @@ static void rbdBridgeIdenticalStepS1d(struct rbdBridgeData *data, unsigned int t
  *      arg: this parameter shall be the pointer to a Bridge RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Bridge RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeGenericWorker(void *arg)
+HIDDEN int rbdBridgeGenericWorker(void *arg)
 {
     struct rbdBridgeData *data;
 
@@ -81,10 +81,10 @@ HIDDEN void *rbdBridgeGenericWorker(void *arg)
  *      arg: this parameter shall be the pointer to a Bridge RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Bridge RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeIdenticalWorker(void *arg)
+HIDDEN int rbdBridgeIdenticalWorker(void *arg)
 {
     struct rbdBridgeData *data;
 
@@ -113,10 +113,10 @@ HIDDEN void *rbdBridgeIdenticalWorker(void *arg)
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeGenericWorkerNoarch(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeGenericWorkerNoarch(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -131,7 +131,7 @@ HIDDEN void *rbdBridgeGenericWorkerNoarch(struct rbdBridgeData *data)
         time += data->numCores;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -152,10 +152,10 @@ HIDDEN void *rbdBridgeGenericWorkerNoarch(struct rbdBridgeData *data)
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeIdenticalWorkerNoarch(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeIdenticalWorkerNoarch(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -170,7 +170,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerNoarch(struct rbdBridgeData *data)
         time += data->numCores;
     }
 
-    return NULL;
+    return 0;
 }
 
 

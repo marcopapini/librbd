@@ -29,13 +29,13 @@
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for AArch64 NEON instruction set */
-void *rbdUnreliabilityWorkerNeon(struct rbdUnreliabilityData *data);
-void *rbdReliabilitySumWorkerNeon(struct rbdReliabilityData *data);
+int rbdUnreliabilityWorkerNeon(struct rbdUnreliabilityData *data);
+int rbdReliabilitySumWorkerNeon(struct rbdReliabilityData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
 #if !defined(COMPILER_VS)
-void *rbdUnreliabilityWorkerSve(struct rbdUnreliabilityData *data);
-void *rbdReliabilitySumWorkerSve(struct rbdReliabilityData *data);
+int rbdUnreliabilityWorkerSve(struct rbdUnreliabilityData *data);
+int rbdReliabilitySumWorkerSve(struct rbdReliabilityData *data);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 

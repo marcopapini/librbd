@@ -49,10 +49,10 @@ static void rbdParallelIdenticalStepVNdAvx512f(__mmask8 mask, struct rbdParallel
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdParallelGenericWorkerAvx512f(struct rbdParallelData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdParallelGenericWorkerAvx512f(struct rbdParallelData *data)
 {
     unsigned int time;
     __mmask8 mask;
@@ -78,7 +78,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdParallelGenericWorkerAvx512f(struct r
         rbdParallelGenericStepVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -99,10 +99,10 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdParallelGenericWorkerAvx512f(struct r
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdParallelIdenticalWorkerAvx512f(struct rbdParallelData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdParallelIdenticalWorkerAvx512f(struct rbdParallelData *data)
 {
     unsigned int time;
     unsigned int alignSteps;
@@ -146,7 +146,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdParallelIdenticalWorkerAvx512f(struct
         rbdParallelIdenticalStepVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

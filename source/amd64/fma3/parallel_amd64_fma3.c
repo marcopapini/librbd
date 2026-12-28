@@ -50,10 +50,10 @@ static void rbdParallelGenericStepV1dFma3(struct rbdParallelData *data, unsigned
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelGenericWorkerFma3(struct rbdParallelData *data)
+HIDDEN int rbdParallelGenericWorkerFma3(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -83,7 +83,7 @@ HIDDEN void *rbdParallelGenericWorkerFma3(struct rbdParallelData *data)
         rbdParallelGenericStepV1dFma3(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

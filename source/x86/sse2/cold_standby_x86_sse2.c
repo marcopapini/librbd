@@ -49,10 +49,10 @@ static void rbdColdStandbyStepV1dSse2(struct rbdColdStandbyData *data, unsigned 
  * Parameters:
  *      data: Cold Stand-by RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdColdStandbyWorkerSse2(struct rbdColdStandbyData *data)
+HIDDEN int rbdColdStandbyWorkerSse2(struct rbdColdStandbyData *data)
 {
     unsigned int time;
 
@@ -75,7 +75,7 @@ HIDDEN void *rbdColdStandbyWorkerSse2(struct rbdColdStandbyData *data)
         rbdColdStandbyStepV1dSse2(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

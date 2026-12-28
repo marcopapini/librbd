@@ -53,10 +53,10 @@ static void rbdParallelIdenticalStepV1dAvx(struct rbdParallelData *data, unsigne
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelGenericWorkerAvx(struct rbdParallelData *data)
+HIDDEN int rbdParallelGenericWorkerAvx(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -86,7 +86,7 @@ HIDDEN void *rbdParallelGenericWorkerAvx(struct rbdParallelData *data)
         rbdParallelGenericStepV1dAvx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -107,10 +107,10 @@ HIDDEN void *rbdParallelGenericWorkerAvx(struct rbdParallelData *data)
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelIdenticalWorkerAvx(void *arg)
+HIDDEN int rbdParallelIdenticalWorkerAvx(void *arg)
 {
     struct rbdParallelData *data;
     unsigned int time;
@@ -161,7 +161,7 @@ HIDDEN void *rbdParallelIdenticalWorkerAvx(void *arg)
         rbdParallelIdenticalStepV1dAvx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

@@ -29,8 +29,8 @@
 
 #if defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for RISC-V 64bit RVV instruction set */
-void *rbdSeriesGenericWorkerRvv(struct rbdSeriesData *data);
-void *rbdSeriesIdenticalWorkerRvv(struct rbdSeriesData *data);
+int rbdSeriesGenericWorkerRvv(struct rbdSeriesData *data);
+int rbdSeriesIdenticalWorkerRvv(struct rbdSeriesData *data);
 #endif /* defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0) */
 
 

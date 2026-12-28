@@ -29,8 +29,8 @@
 
 #if (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for x86 SSE2 instruction set */
-void *rbdUnreliabilityWorkerSse2(struct rbdUnreliabilityData *data);
-void *rbdReliabilitySumWorkerSse2(struct rbdReliabilityData *data);
+int rbdUnreliabilityWorkerSse2(struct rbdUnreliabilityData *data);
+int rbdReliabilitySumWorkerSse2(struct rbdReliabilityData *data);
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
 
 

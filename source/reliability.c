@@ -51,7 +51,7 @@
  * Return (int):
  *  0 in case of successful computation, < 0 otherwise
  */
-EXTERN double *rbdUnreliability(double *reliability, double *unreliability, unsigned int numTimes)
+EXTERN int rbdUnreliability(double *reliability, double *unreliability, unsigned int numTimes)
 {
     struct rbdUnreliabilityData data;
 
@@ -61,9 +61,7 @@ EXTERN double *rbdUnreliability(double *reliability, double *unreliability, unsi
     data.numTimes = numTimes;
 
     /* Invoke the Unreliability RBD Worker */
-    (void)rbdUnreliabilityWorker(&data);
-
-    return 0;
+    return rbdUnreliabilityWorker(&data);
 }
 
 /**
@@ -94,7 +92,7 @@ EXTERN double *rbdUnreliability(double *reliability, double *unreliability, unsi
  * Return (int):
  *  0 in case of successful computation, < 0 otherwise
  */
-EXTERN double *rbdReliabilitySum(double *r1, double *r2, double *output, unsigned int numTimes)
+EXTERN int rbdReliabilitySum(double *r1, double *r2, double *output, unsigned int numTimes)
 {
     struct rbdReliabilityData data;
 
@@ -105,7 +103,5 @@ EXTERN double *rbdReliabilitySum(double *r1, double *r2, double *output, unsigne
     data.numTimes = numTimes;
 
     /* Invoke the Reliability Sum RBD Worker */
-    (void)rbdReliabilitySumWorker(&data);
-
-    return 0;
+    return rbdReliabilitySumWorker(&data);
 }

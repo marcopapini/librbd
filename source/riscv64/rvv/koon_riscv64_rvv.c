@@ -53,10 +53,10 @@ static vfloat64m1_t rbdKooNGenericShannonStepVNdRvv(struct rbdKooNGenericShannon
  * Parameters:
  *      data: Fill KooN RBD data structure
  *
- * Return (void *):
- *      NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNFillWorkerRvv(struct rbdKooNFillData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdKooNFillWorkerRvv(struct rbdKooNFillData *data)
 {
     unsigned int time;
     unsigned long int vl;
@@ -77,7 +77,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNFillWorkerRvv(struct rbdKooNFillD
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -99,10 +99,10 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNFillWorkerRvv(struct rbdKooNFillD
  * Parameters:
  *      data: Generic KooN for Shannon Decomposition RBD data structure
  *
- * Return (void *):
- *      NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNGenericShannonWorkerRvv(struct rbdKooNGenericShannonData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdKooNGenericShannonWorkerRvv(struct rbdKooNGenericShannonData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -131,7 +131,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNGenericShannonWorkerRvv(struct rb
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -153,10 +153,10 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNGenericShannonWorkerRvv(struct rb
  * Parameters:
  *      data: Identical KooN RBD data structure
  *
- * Return (void *):
- *      NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNIdenticalWorkerRvv(struct rbdKooNIdenticalData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdKooNIdenticalWorkerRvv(struct rbdKooNIdenticalData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -201,7 +201,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdKooNIdenticalWorkerRvv(struct rbdKooN
         }
     }
 
-    return NULL;
+    return 0;
 }
 
 

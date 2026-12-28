@@ -132,8 +132,8 @@ int rbdIntegralComputeSmpRange(unsigned int numTimes, unsigned int numConvolved,
 void rbdIntegralCarryInit(struct rbdIntegralCarry *carry);
 void rbdIntegralCarryMerge(struct rbdIntegralCarry *dst, const struct rbdIntegralCarry *src);
 double rbdIntegralCarryFinalize(const struct rbdIntegralCarry *carry);
-void *rbdIntegralWorker(void *arg);
-void *rbdIntegralOffsetWorker(void *arg);
+int rbdIntegralWorker(void *arg);
+int rbdIntegralOffsetWorker(void *arg);
 int rbdIntegral(const struct rbdIntegralConfig *config, double *output);
 
 /* Platform-generic and platform-specific functions */

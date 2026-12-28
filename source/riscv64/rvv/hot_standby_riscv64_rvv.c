@@ -49,10 +49,10 @@ static void rbdHotStandbyStepVNdRvv(struct rbdHotStandbyData *data, unsigned int
  * Parameters:
  *      data: Hot Stand-by RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdHotStandbyWorkerRvv(struct rbdHotStandbyData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdHotStandbyWorkerRvv(struct rbdHotStandbyData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -82,7 +82,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdHotStandbyWorkerRvv(struct rbdHotStan
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 

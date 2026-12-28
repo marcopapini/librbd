@@ -51,10 +51,10 @@ static void rbdSeriesIdenticalStepV1dNeon(struct rbdSeriesData *data, unsigned i
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesGenericWorkerNeon(struct rbdSeriesData *data)
+HIDDEN int rbdSeriesGenericWorkerNeon(struct rbdSeriesData *data)
 {
     unsigned int time;
 
@@ -77,7 +77,7 @@ HIDDEN void *rbdSeriesGenericWorkerNeon(struct rbdSeriesData *data)
         rbdSeriesGenericStepV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -98,10 +98,10 @@ HIDDEN void *rbdSeriesGenericWorkerNeon(struct rbdSeriesData *data)
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesIdenticalWorkerNeon(struct rbdSeriesData *data)
+HIDDEN int rbdSeriesIdenticalWorkerNeon(struct rbdSeriesData *data)
 {
     unsigned int time;
 
@@ -136,7 +136,7 @@ HIDDEN void *rbdSeriesIdenticalWorkerNeon(struct rbdSeriesData *data)
         rbdSeriesIdenticalStepV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

@@ -49,8 +49,11 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("vsx") void rbdFailureDensityWorkerVsx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN FUNCTION_TARGET("vsx") int rbdFailureDensityWorkerVsx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     double64x2 v2dR;
     double64x2 v2dTmp;
@@ -85,6 +88,8 @@ HIDDEN FUNCTION_TARGET("vsx") void rbdFailureDensityWorkerVsx(double *reliabilit
         v2dR = vec_max(v2dZeros, v2dR);
         failureDensity[idx] = vec_extract(v2dR, 0);
     }
+
+    return 0;
 }
 
 

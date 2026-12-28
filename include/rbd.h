@@ -399,7 +399,7 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
  * Return (int):
  *  0 in case of successful computation, < 0 otherwise
  */
-EXTERN double *rbdUnreliability(double *reliability, double *unreliability, unsigned int numTimes);
+EXTERN int rbdUnreliability(double *reliability, double *unreliability, unsigned int numTimes);
 
 /**
  * rbdReliabilitySum
@@ -429,7 +429,7 @@ EXTERN double *rbdUnreliability(double *reliability, double *unreliability, unsi
  * Return (int):
  *  0 in case of successful computation, < 0 otherwise
  */
-EXTERN double *rbdReliabilitySum(double *r1, double *r2, double *output, unsigned int numTimes);
+EXTERN int rbdReliabilitySum(double *r1, double *r2, double *output, unsigned int numTimes);
 
 
 #ifdef  __cplusplus

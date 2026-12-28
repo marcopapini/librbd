@@ -49,10 +49,10 @@ static void rbdHotStandbyStepV1dVsx(struct rbdHotStandbyData *data, unsigned int
  * Parameters:
  *      data: Hot Stand-by RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdHotStandbyWorkerVsx(struct rbdHotStandbyData *data)
+HIDDEN int rbdHotStandbyWorkerVsx(struct rbdHotStandbyData *data)
 {
     unsigned int time;
 
@@ -76,7 +76,7 @@ HIDDEN void *rbdHotStandbyWorkerVsx(struct rbdHotStandbyData *data)
         rbdHotStandbyStepV1dVsx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

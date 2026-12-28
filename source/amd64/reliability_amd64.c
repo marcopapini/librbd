@@ -47,10 +47,10 @@
  * Parameters:
  *      arg: this parameter shall be the pointer to an Unreliability RBD data provided as a void *
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdUnreliabilityWorker(void *arg)
+HIDDEN int rbdUnreliabilityWorker(void *arg)
 {
     struct rbdUnreliabilityData *data;
 
@@ -86,10 +86,10 @@ HIDDEN void *rbdUnreliabilityWorker(void *arg)
  * Parameters:
  *      arg: this parameter shall be the pointer to a Reliability RBD data provided as a void *
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdReliabilitySumWorker(void *arg)
+HIDDEN int rbdReliabilitySumWorker(void *arg)
 {
     struct rbdReliabilityData *data;
 

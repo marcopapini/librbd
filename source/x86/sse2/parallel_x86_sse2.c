@@ -51,10 +51,10 @@ static void rbdParallelIdenticalStepV1dSse2(struct rbdParallelData *data, unsign
  * Parameters:
  *      data: the pointer to a Parallel RBD data
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelGenericWorkerSse2(struct rbdParallelData *data)
+HIDDEN int rbdParallelGenericWorkerSse2(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -77,7 +77,7 @@ HIDDEN void *rbdParallelGenericWorkerSse2(struct rbdParallelData *data)
         rbdParallelGenericStepV1dSse2(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -98,10 +98,10 @@ HIDDEN void *rbdParallelGenericWorkerSse2(struct rbdParallelData *data)
  * Parameters:
  *      data: the pointer to a Parallel RBD data
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelIdenticalWorkerSse2(struct rbdParallelData *data)
+HIDDEN int rbdParallelIdenticalWorkerSse2(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -136,7 +136,7 @@ HIDDEN void *rbdParallelIdenticalWorkerSse2(struct rbdParallelData *data)
         rbdParallelIdenticalStepV1dSse2(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

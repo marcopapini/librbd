@@ -95,10 +95,10 @@ static inline ALWAYS_INLINE FUNCTION_TARGET("+sve") void rbdBddStepVNdSve(svbool
  * Parameters:
  *      data: RBD BDD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdBddWorkerSve(struct rbdBddData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdBddWorkerSve(struct rbdBddData *data)
 {
     unsigned int time;
     unsigned int steps;
@@ -119,7 +119,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBddWorkerSve(struct rbdBddData *data)
                (data->bdd->numNodes - BDD_NUM_TERMINAL) * sizeof(unsigned char));
         /* Recursively compute reliability of the RBD system using the BDD at current batch */
         if (rbdBddSve(data, data->bdd->root, time, steps) == NULL) {
-            return NULL;
+            return -1;
         }
         /* Copy reliability computed with BDD to output */
         reliability = bddGetValues(data, data->bdd->root);
@@ -128,7 +128,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBddWorkerSve(struct rbdBddData *data)
         time += (data->numCores * BDD_WINDOW_SIZE);
     }
 
-    return NULL;
+    return 0;
 }
 
 

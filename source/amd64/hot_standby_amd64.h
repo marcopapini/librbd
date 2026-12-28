@@ -29,13 +29,13 @@
 
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for amd64 AVX instruction set */
-void *rbdHotStandbyWorkerAvx(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerAvx(struct rbdHotStandbyData *data);
 
 /* Platform-specific functions for amd64 FMA3 instruction set */
-void *rbdHotStandbyWorkerFma3(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerFma3(struct rbdHotStandbyData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
-void *rbdHotStandbyWorkerAvx512f(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerAvx512f(struct rbdHotStandbyData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

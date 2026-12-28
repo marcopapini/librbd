@@ -64,14 +64,14 @@ struct rbdKooNIdenticalData
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdKooNFillWorker(void *arg);
-void *rbdKooNGenericShannonWorker(void *arg);
-void *rbdKooNIdenticalWorker(void *arg);
+int rbdKooNFillWorker(void *arg);
+int rbdKooNGenericShannonWorker(void *arg);
+int rbdKooNIdenticalWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdKooNFillWorkerNoarch(struct rbdKooNFillData *data);
-void *rbdKooNGenericShannonWorkerNoarch(struct rbdKooNGenericShannonData *data);
-void *rbdKooNIdenticalWorkerNoarch(struct rbdKooNIdenticalData *data);
+int rbdKooNFillWorkerNoarch(struct rbdKooNFillData *data);
+int rbdKooNGenericShannonWorkerNoarch(struct rbdKooNGenericShannonData *data);
+int rbdKooNIdenticalWorkerNoarch(struct rbdKooNIdenticalData *data);
 
 
 #endif /* KOON_H_ */

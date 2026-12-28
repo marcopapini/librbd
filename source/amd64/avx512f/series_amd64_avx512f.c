@@ -49,10 +49,10 @@ static void rbdSeriesIdenticalStepVNdAvx512f(__mmask8 mask, struct rbdSeriesData
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdSeriesGenericWorkerAvx512f(struct rbdSeriesData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdSeriesGenericWorkerAvx512f(struct rbdSeriesData *data)
 {
     unsigned int time;
     __mmask8 mask;
@@ -78,7 +78,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdSeriesGenericWorkerAvx512f(struct rbd
         rbdSeriesGenericStepVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -99,10 +99,10 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdSeriesGenericWorkerAvx512f(struct rbd
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdSeriesIdenticalWorkerAvx512f(struct rbdSeriesData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdSeriesIdenticalWorkerAvx512f(struct rbdSeriesData *data)
 {
     unsigned int time;
     unsigned int alignSteps;
@@ -146,7 +146,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdSeriesIdenticalWorkerAvx512f(struct r
         rbdSeriesIdenticalStepVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

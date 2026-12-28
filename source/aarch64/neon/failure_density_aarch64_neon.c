@@ -49,8 +49,11 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+simd") void rbdFailureDensityWorkerNeon(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN FUNCTION_TARGET("+simd") int rbdFailureDensityWorkerNeon(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     float64x2_t v2dR;
     float64x2_t v2dTmp;
@@ -88,6 +91,8 @@ HIDDEN FUNCTION_TARGET("+simd") void rbdFailureDensityWorkerNeon(double *reliabi
         v1dR = vmaxnm_f64(v1dZeros, v1dR);
         vst1_f64(&failureDensity[idx], v1dR);
     }
+
+    return 0;
 }
 
 

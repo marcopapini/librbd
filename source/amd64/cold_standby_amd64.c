@@ -48,10 +48,10 @@
  *      arg: this parameter shall be the pointer to a Cold Stand-by RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Cold Stand-by RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdColdStandbyWorker(void *arg)
+HIDDEN int rbdColdStandbyWorker(void *arg)
 {
     struct rbdColdStandbyData *data;
 

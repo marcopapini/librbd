@@ -47,10 +47,10 @@
  *      arg: this parameter shall be the pointer to a fill KooN data. It is provided as a void *
  *                      to be compliant with the SMP of the Fill KooN RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNFillWorker(void *arg)
+HIDDEN int rbdKooNFillWorker(void *arg)
 {
     struct rbdKooNFillData *data;
 
@@ -88,10 +88,10 @@ HIDDEN void *rbdKooNFillWorker(void *arg)
  *                      It is provided as a void * to be compliant with the SMP computation of the
  *                      Generic KooN for Shannon Decomposition RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNGenericShannonWorker(void *arg)
+HIDDEN int rbdKooNGenericShannonWorker(void *arg)
 {
     struct rbdKooNGenericShannonData *data;
 
@@ -126,10 +126,10 @@ HIDDEN void *rbdKooNGenericShannonWorker(void *arg)
  *      arg: this parameter shall be the pointer to an identical KooN RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Identical KooN RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNIdenticalWorker(void *arg)
+HIDDEN int rbdKooNIdenticalWorker(void *arg)
 {
     struct rbdKooNIdenticalData *data;
 

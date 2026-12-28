@@ -60,10 +60,10 @@ static __m128d rbdKooNGenericShannonStepV1dAvx(struct rbdKooNGenericShannonData 
  * Parameters:
  *      data: Fill KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx") void *rbdKooNFillWorkerAvx(struct rbdKooNFillData *data)
+HIDDEN FUNCTION_TARGET("avx") int rbdKooNFillWorkerAvx(struct rbdKooNFillData *data)
 {
     unsigned int time;
     __m256d m256d;
@@ -93,7 +93,7 @@ HIDDEN FUNCTION_TARGET("avx") void *rbdKooNFillWorkerAvx(struct rbdKooNFillData 
         data->output[time++] = data->value;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -115,10 +115,10 @@ HIDDEN FUNCTION_TARGET("avx") void *rbdKooNFillWorkerAvx(struct rbdKooNFillData 
  * Parameters:
  *      data: Generic KooN for Shannon Decomposition RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNGenericShannonWorkerAvx(struct rbdKooNGenericShannonData *data)
+HIDDEN int rbdKooNGenericShannonWorkerAvx(struct rbdKooNGenericShannonData *data)
 {
     unsigned int time;
 
@@ -148,7 +148,7 @@ HIDDEN void *rbdKooNGenericShannonWorkerAvx(struct rbdKooNGenericShannonData *da
         rbdKooNGenericShannonV1dAvx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -170,10 +170,10 @@ HIDDEN void *rbdKooNGenericShannonWorkerAvx(struct rbdKooNGenericShannonData *da
  * Parameters:
  *      data: Identical KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNIdenticalWorkerAvx(struct rbdKooNIdenticalData *data)
+HIDDEN int rbdKooNIdenticalWorkerAvx(struct rbdKooNIdenticalData *data)
 {
     unsigned int time;
 
@@ -266,7 +266,7 @@ HIDDEN void *rbdKooNIdenticalWorkerAvx(struct rbdKooNIdenticalData *data)
         }
     }
 
-    return NULL;
+    return 0;
 }
 
 

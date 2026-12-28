@@ -40,10 +40,10 @@ struct rbdColdStandbyData
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdColdStandbyWorker(void *arg);
+int rbdColdStandbyWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdColdStandbyWorkerNoarch(struct rbdColdStandbyData *data);
+int rbdColdStandbyWorkerNoarch(struct rbdColdStandbyData *data);
 
 
 #endif /* COLD_STANDBY_H_ */

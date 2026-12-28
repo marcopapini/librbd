@@ -36,8 +36,43 @@
 struct pthreadHandle
 {
     pthread_t thread;                       /* POSIX thread handle */
+    fpWorker fpWorker;                      /* Worker function */
+    void *args;                             /* Worker arguments */
+    int result;                             /* Worker return code */
     unsigned char valid;                    /* POSIX thread handle validity flag */
 };
+
+
+/**
+ * threadEntryPoint
+ *
+ * Entry point function of each thread
+ *
+ * Input:
+ *      void *arg
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the entry point of each created thread using the pthread model
+ *
+ * Parameters:
+ *      arg: pointer to struct pthreadHandle provided as void *
+ *
+ * Return (void *):
+ *  Always returns NULL
+ */
+static void *threadEntryPoint(void *arg)
+{
+    struct pthreadHandle *handle;
+
+    /* Retrieve the thread handle */
+    handle = (struct pthreadHandle *)arg;
+    /* Invoke the thread function and store the result */
+    handle->result = (*handle->fpWorker)(handle->args);
+    return NULL;
+}
 
 
 /**
@@ -105,10 +140,13 @@ HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fp
     struct pthreadHandle *pHandles;
 
     pHandles = (struct pthreadHandle *)threadHandles;
+    pHandles[threadIdx].fpWorker = fpWorker;
+    pHandles[threadIdx].args = args;
+    pHandles[threadIdx].result = -1;
     pHandles[threadIdx].valid = 0U;
 
     /* Create the RBD Worker thread (pthread model) */
-    if (pthread_create(&pHandles[threadIdx].thread, NULL, fpWorker, args) != 0) {
+    if (pthread_create(&pHandles[threadIdx].thread, NULL, &threadEntryPoint, &pHandles[threadIdx]) != 0) {
         return -1;
     }
     pHandles[threadIdx].valid = 1U;
@@ -134,21 +172,28 @@ HIDDEN int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fp
  *      threadHandles: array of thread handles
  *      threadIdx: index of requested thread
  *
- * Return:
- *  None
+ * Return (int):
+ *  0 if the worker thread succeeded, -1 otherwise
  */
-HIDDEN void waitThread(void *threadHandles, unsigned int threadIdx)
+HIDDEN int waitThread(void *threadHandles, unsigned int threadIdx)
 {
     struct pthreadHandle *pHandles;
+    int joinRes;
 
     pHandles = (struct pthreadHandle *)threadHandles;
 
     /* Wait only if the thread in this slot was actually created */
     if (pHandles[threadIdx].valid != 0U) {
         /* Wait for RBD Worker thread completion (pthread model) */
-        (void)pthread_join(pHandles[threadIdx].thread, NULL);
+        joinRes = pthread_join(pHandles[threadIdx].thread, NULL);
         pHandles[threadIdx].valid = 0U;
+        if (joinRes != 0) {
+            return -1;
+        }
+        return pHandles[threadIdx].result;
     }
+
+    return -1;
 }
 
 #endif /* CPU_SMP != 0 */

@@ -83,10 +83,10 @@ static inline ALWAYS_INLINE void rbdBddStepS1d(double *r, double *h, double *l, 
  *                      It is provided as a void * to be compliant with the SMP computation of the
  *                      RBD BDD Evaluation
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBddWorker(void *arg)
+HIDDEN int rbdBddWorker(void *arg)
 {
     struct rbdBddData *data;
 
@@ -116,10 +116,10 @@ HIDDEN void *rbdBddWorker(void *arg)
  * Parameters:
  *      data: RBD BDD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBddWorkerNoarch(struct rbdBddData *data)
+HIDDEN int rbdBddWorkerNoarch(struct rbdBddData *data)
 {
     unsigned int time;
     unsigned int steps;
@@ -137,7 +137,7 @@ HIDDEN void *rbdBddWorkerNoarch(struct rbdBddData *data)
                (data->bdd->numNodes - BDD_NUM_TERMINAL) * sizeof(unsigned char));
         /* Recursively compute reliability of the RBD system using the BDD at current batch */
         if (rbdBddNoarch(data, data->bdd->root, time, steps) == NULL) {
-            return NULL;
+            return -1;
         }
         /* Copy reliability computed with BDD to output */
         reliability = bddGetValues(data, data->bdd->root);
@@ -146,7 +146,7 @@ HIDDEN void *rbdBddWorkerNoarch(struct rbdBddData *data)
         time += (data->numCores * BDD_WINDOW_SIZE);
     }
 
-    return NULL;
+    return 0;
 }
 
 

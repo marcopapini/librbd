@@ -29,7 +29,7 @@
 
 #if defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for RISC-V 64bit RVV instruction set */
-void rbdFailureDensityWorkerRvv(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorkerRvv(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 #endif /* defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0) */
 
 

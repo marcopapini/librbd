@@ -53,10 +53,10 @@ static void rbdBridgeIdenticalStepV1dAvx(struct rbdBridgeData *data, unsigned in
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeGenericWorkerAvx(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeGenericWorkerAvx(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -86,7 +86,7 @@ HIDDEN void *rbdBridgeGenericWorkerAvx(struct rbdBridgeData *data)
         rbdBridgeGenericStepV1dAvx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -107,10 +107,10 @@ HIDDEN void *rbdBridgeGenericWorkerAvx(struct rbdBridgeData *data)
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeIdenticalWorkerAvx(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeIdenticalWorkerAvx(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -158,7 +158,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerAvx(struct rbdBridgeData *data)
         rbdBridgeIdenticalStepV1dAvx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

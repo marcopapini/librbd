@@ -50,10 +50,13 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN int rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
-    rbdFailureDensityWorkerVsx(reliability, failureDensity, numTimes, deltaT);
+    return rbdFailureDensityWorkerVsx(reliability, failureDensity, numTimes, deltaT);
 }
 
 

@@ -45,10 +45,10 @@
  * Parameters:
  *      data: Unreliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("vsx") void *rbdUnreliabilityWorkerVsx(struct rbdUnreliabilityData *data)
+HIDDEN FUNCTION_TARGET("vsx") int rbdUnreliabilityWorkerVsx(struct rbdUnreliabilityData *data)
 {
     unsigned int time;
     double64x2 v2dRes;
@@ -76,7 +76,7 @@ HIDDEN FUNCTION_TARGET("vsx") void *rbdUnreliabilityWorkerVsx(struct rbdUnreliab
         data->unreliability[time] = vec_extract(capReliabilityV2dVsx(v2dRes), 0);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -97,10 +97,10 @@ HIDDEN FUNCTION_TARGET("vsx") void *rbdUnreliabilityWorkerVsx(struct rbdUnreliab
  * Parameters:
  *      data: Reliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("vsx") void *rbdReliabilitySumWorkerVsx(struct rbdReliabilityData *data)
+HIDDEN FUNCTION_TARGET("vsx") int rbdReliabilitySumWorkerVsx(struct rbdReliabilityData *data)
 {
     unsigned int time;
     double64x2 v2dRes;
@@ -132,7 +132,7 @@ HIDDEN FUNCTION_TARGET("vsx") void *rbdReliabilitySumWorkerVsx(struct rbdReliabi
         data->output[time] = vec_extract(capReliabilityV2dVsx(v2dRes), 0);
     }
 
-    return NULL;
+    return 0;
 }
 
 

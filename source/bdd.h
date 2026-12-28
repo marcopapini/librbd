@@ -74,10 +74,10 @@ static inline ALWAYS_INLINE double *bddGetValues(const struct rbdBddData *const 
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdBddWorker(void *arg);
+int rbdBddWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdBddWorkerNoarch(struct rbdBddData *data);
+int rbdBddWorkerNoarch(struct rbdBddData *data);
 
 
 #endif /* BDD_H */

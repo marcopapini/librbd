@@ -29,13 +29,13 @@
 
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for amd64 AVX instruction set */
-void *rbdBddWorkerAvx(struct rbdBddData *data);
+int rbdBddWorkerAvx(struct rbdBddData *data);
 
 /* Platform-specific functions for amd64 FMA3 instruction set */
-void *rbdBddWorkerFma3(struct rbdBddData *data);
+int rbdBddWorkerFma3(struct rbdBddData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
-void *rbdBddWorkerAvx512f(struct rbdBddData *data);
+int rbdBddWorkerAvx512f(struct rbdBddData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

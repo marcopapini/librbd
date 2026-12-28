@@ -41,10 +41,10 @@ struct rbdHotStandbyData
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdHotStandbyWorker(void *arg);
+int rbdHotStandbyWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdHotStandbyWorkerNoarch(struct rbdHotStandbyData *data);
+int rbdHotStandbyWorkerNoarch(struct rbdHotStandbyData *data);
 
 
 #endif /* HOT_STANDBY_H_ */

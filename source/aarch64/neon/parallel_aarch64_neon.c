@@ -51,10 +51,10 @@ static void rbdParallelIdenticalStepV1dNeon(struct rbdParallelData *data, unsign
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelGenericWorkerNeon(struct rbdParallelData *data)
+HIDDEN int rbdParallelGenericWorkerNeon(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -77,7 +77,7 @@ HIDDEN void *rbdParallelGenericWorkerNeon(struct rbdParallelData *data)
         rbdParallelGenericStepV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -98,10 +98,10 @@ HIDDEN void *rbdParallelGenericWorkerNeon(struct rbdParallelData *data)
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelIdenticalWorkerNeon(struct rbdParallelData *data)
+HIDDEN int rbdParallelIdenticalWorkerNeon(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -136,7 +136,7 @@ HIDDEN void *rbdParallelIdenticalWorkerNeon(struct rbdParallelData *data)
         rbdParallelIdenticalStepV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

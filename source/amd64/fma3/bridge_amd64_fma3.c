@@ -53,10 +53,10 @@ static void rbdBridgeIdenticalStepV1dFma3(struct rbdBridgeData *data, unsigned i
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeGenericWorkerFma3(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeGenericWorkerFma3(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -86,7 +86,7 @@ HIDDEN void *rbdBridgeGenericWorkerFma3(struct rbdBridgeData *data)
         rbdBridgeGenericStepV1dFma3(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -107,10 +107,10 @@ HIDDEN void *rbdBridgeGenericWorkerFma3(struct rbdBridgeData *data)
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeIdenticalWorkerFma3(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeIdenticalWorkerFma3(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -158,7 +158,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerFma3(struct rbdBridgeData *data)
         rbdBridgeIdenticalStepV1dFma3(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

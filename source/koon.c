@@ -362,9 +362,7 @@ EXTERN int rbdKooNGeneric(double *reliabilities, double *output, unsigned char n
         fillData.numTimes = numTimes;
         fillData.value = 0.0;
 
-        (void)rbdKooNFillWorker(&fillData);
-
-        return 1;
+        return rbdKooNFillWorker(&fillData);
     }
 
     /* If K is 0 fill output array with all ones and return 0 */
@@ -374,9 +372,7 @@ EXTERN int rbdKooNGeneric(double *reliabilities, double *output, unsigned char n
         fillData.numTimes = numTimes;
         fillData.value = 1.0;
 
-        (void)rbdKooNFillWorker(&fillData);
-
-        return 1;
+        return rbdKooNFillWorker(&fillData);
     }
 
     /* If K is 1 then it is a Parallel block */
@@ -456,9 +452,7 @@ EXTERN int rbdKooNIdentical(double *reliabilities, double *output, unsigned char
         fillData.numTimes = numTimes;
         fillData.value = 0.0;
 
-        (void)rbdKooNFillWorker(&fillData);
-
-        return 0;
+        return rbdKooNFillWorker(&fillData);
     }
 
     /* If K is 0 fill output array with all ones and return 0 */
@@ -468,9 +462,7 @@ EXTERN int rbdKooNIdentical(double *reliabilities, double *output, unsigned char
         fillData.numTimes = numTimes;
         fillData.value = 1.0;
 
-        (void)rbdKooNFillWorker(&fillData);
-
-        return 0;
+        return rbdKooNFillWorker(&fillData);
     }
 
     bComputeUnreliability = 0;
@@ -609,12 +601,14 @@ static int rbdKooNGenericShannon(double *reliabilities, double *output, unsigned
             initKooNRecursionData(&koonData[0].recur);
 
             /* Directly invoke the KooN RBD Worker */
-            (void)rbdKooNGenericShannonWorker(&koonData[0]);
+            res = rbdKooNGenericShannonWorker(&koonData[0]);
         }
 
         /* Wait for created threads completion */
         for(idx = 1; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1);
+            if (waitThread(threadHandles, idx - 1) < 0) {
+                res = -1;
+            }
         }
         /* Free Thread ID array */
         free(threadHandles);
@@ -632,7 +626,7 @@ static int rbdKooNGenericShannon(double *reliabilities, double *output, unsigned
         initKooNRecursionData(&koonData[0].recur);
 
         /* Directly invoke the KooN RBD Worker */
-        (void)rbdKooNGenericShannonWorker(&koonData[0]);
+        res = rbdKooNGenericShannonWorker(&koonData[0]);
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 
@@ -911,12 +905,14 @@ static int rbdKooNIdenticalBinomial(double *reliabilities, double *output, unsig
             koonData[0].nCi = &nCi[0];
 
             /* Directly invoke the identical KooN RBD Worker */
-            (void)rbdKooNIdenticalWorker(&koonData[0]);
+            res = rbdKooNIdenticalWorker(&koonData[0]);
         }
 
         /* Wait for created threads completion */
         for (idx = 1; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1);
+            if (waitThread(threadHandles, idx - 1) < 0) {
+                res = -1;
+            }
         }
         /* Free Thread ID array */
         free(threadHandles);
@@ -935,7 +931,7 @@ static int rbdKooNIdenticalBinomial(double *reliabilities, double *output, unsig
         koonData[0].nCi = &nCi[0];
 
         /* Directly invoke the identical KooN RBD Worker */
-        (void)rbdKooNIdenticalWorker(&koonData[0]);
+        res = rbdKooNIdenticalWorker(&koonData[0]);
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 

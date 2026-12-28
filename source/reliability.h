@@ -49,12 +49,12 @@ struct rbdReliabilityData
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdUnreliabilityWorker(void *arg);
-void *rbdReliabilitySumWorker(void *arg);
+int rbdUnreliabilityWorker(void *arg);
+int rbdReliabilitySumWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdUnreliabilityWorkerNoarch(struct rbdUnreliabilityData *data);
-void *rbdReliabilitySumWorkerNoarch(struct rbdReliabilityData *data);
+int rbdUnreliabilityWorkerNoarch(struct rbdUnreliabilityData *data);
+int rbdReliabilitySumWorkerNoarch(struct rbdReliabilityData *data);
 
 
 #endif /* RELIABILITY_H_ */

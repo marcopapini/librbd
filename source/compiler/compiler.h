@@ -51,13 +51,13 @@
 #endif
 
 
-typedef void* (*fpWorker)(void*);
+typedef int (*fpWorker)(void*);
 
 
 #if CPU_SMP != 0
 void *allocateThreadHandles(unsigned int numThreads);
 int createThread(void *threadHandles, unsigned int threadIdx, fpWorker fpWorker, void *args);
-void waitThread(void *threadHandles, unsigned int threadIdx);
+int waitThread(void *threadHandles, unsigned int threadIdx);
 #endif /* CPU_SMP != 0 */
 
 

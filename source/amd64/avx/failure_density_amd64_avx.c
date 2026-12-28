@@ -49,8 +49,11 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx") void rbdFailureDensityWorkerAvx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN FUNCTION_TARGET("avx") int rbdFailureDensityWorkerAvx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     __m256d v4dR;
     __m256d v4dTmp;
@@ -98,6 +101,8 @@ HIDDEN FUNCTION_TARGET("avx") void rbdFailureDensityWorkerAvx(double *reliabilit
         v2dR = _mm_max_sd(v2dR, v2dZeros);
         _mm_store_sd(&failureDensity[idx], v2dR);
     }
+
+    return 0;
 }
 
 

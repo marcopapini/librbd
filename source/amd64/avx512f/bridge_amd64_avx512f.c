@@ -49,10 +49,10 @@ static void rbdBridgeIdenticalStepVNdAvx512f(__mmask8 mask, struct rbdBridgeData
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdBridgeGenericWorkerAvx512f(struct rbdBridgeData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdBridgeGenericWorkerAvx512f(struct rbdBridgeData *data)
 {
     unsigned int time;
     __mmask8 mask;
@@ -78,7 +78,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdBridgeGenericWorkerAvx512f(struct rbd
         rbdBridgeGenericStepVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -99,10 +99,10 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdBridgeGenericWorkerAvx512f(struct rbd
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdBridgeIdenticalWorkerAvx512f(struct rbdBridgeData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdBridgeIdenticalWorkerAvx512f(struct rbdBridgeData *data)
 {
     unsigned int time;
     unsigned int alignSteps;
@@ -146,7 +146,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdBridgeIdenticalWorkerAvx512f(struct r
         rbdBridgeIdenticalStepVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

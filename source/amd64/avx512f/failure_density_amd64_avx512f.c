@@ -49,8 +49,11 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void rbdFailureDensityWorkerAvx512f(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdFailureDensityWorkerAvx512f(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     __m512d v8dR;
     __m512d v8dTmp;
@@ -87,6 +90,8 @@ HIDDEN FUNCTION_TARGET("avx512f") void rbdFailureDensityWorkerAvx512f(double *re
         v8dR = _mm512_maskz_max_pd(mask, v8dR, v8dZeros);
         _mm512_mask_storeu_pd(&failureDensity[idx], mask, v8dR);
     }
+
+    return 0;
 }
 
 

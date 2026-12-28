@@ -47,10 +47,10 @@
  *      arg: this parameter shall be the pointer to a Parallel RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Parallel RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelGenericWorker(void *arg)
+HIDDEN int rbdParallelGenericWorker(void *arg)
 {
     struct rbdParallelData *data;
 
@@ -83,10 +83,10 @@ HIDDEN void *rbdParallelGenericWorker(void *arg)
  *      arg: this parameter shall be the pointer to a Parallel RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Parallel RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelIdenticalWorker(void *arg)
+HIDDEN int rbdParallelIdenticalWorker(void *arg)
 {
     struct rbdParallelData *data;
 

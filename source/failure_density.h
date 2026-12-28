@@ -24,10 +24,10 @@
 
 
 /* Platform-generic and platform-specific functions */
-void rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 
 /* Platform-generic functions */
-void rbdFailureDensityWorkerNoarch(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorkerNoarch(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 
 
 #endif /* FAILURE_DENSITY_H_ */

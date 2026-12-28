@@ -51,10 +51,10 @@ static void rbdBridgeIdenticalStepV1dNeon(struct rbdBridgeData *data, unsigned i
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeGenericWorkerNeon(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeGenericWorkerNeon(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -77,7 +77,7 @@ HIDDEN void *rbdBridgeGenericWorkerNeon(struct rbdBridgeData *data)
         rbdBridgeGenericStepV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -98,10 +98,10 @@ HIDDEN void *rbdBridgeGenericWorkerNeon(struct rbdBridgeData *data)
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBridgeIdenticalWorkerNeon(struct rbdBridgeData *data)
+HIDDEN int rbdBridgeIdenticalWorkerNeon(struct rbdBridgeData *data)
 {
     unsigned int time;
 
@@ -136,7 +136,7 @@ HIDDEN void *rbdBridgeIdenticalWorkerNeon(struct rbdBridgeData *data)
         rbdBridgeIdenticalStepV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

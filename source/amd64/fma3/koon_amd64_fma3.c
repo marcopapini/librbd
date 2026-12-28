@@ -61,10 +61,10 @@ static __m128d rbdKooNGenericShannonStepV1dFma3(struct rbdKooNGenericShannonData
  * Parameters:
  *      data: Generic KooN for Shannon Decomposition RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNGenericShannonWorkerFma3(struct rbdKooNGenericShannonData *data)
+HIDDEN int rbdKooNGenericShannonWorkerFma3(struct rbdKooNGenericShannonData *data)
 {
     unsigned int time;
 
@@ -94,7 +94,7 @@ HIDDEN void *rbdKooNGenericShannonWorkerFma3(struct rbdKooNGenericShannonData *d
         rbdKooNGenericShannonV1dFma3(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -116,10 +116,10 @@ HIDDEN void *rbdKooNGenericShannonWorkerFma3(struct rbdKooNGenericShannonData *d
  * Parameters:
  *      data: Identical KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNIdenticalWorkerFma3(struct rbdKooNIdenticalData *data)
+HIDDEN int rbdKooNIdenticalWorkerFma3(struct rbdKooNIdenticalData *data)
 {
     unsigned int time;
 
@@ -212,7 +212,7 @@ HIDDEN void *rbdKooNIdenticalWorkerFma3(struct rbdKooNIdenticalData *data)
         }
     }
 
-    return NULL;
+    return 0;
 }
 
 

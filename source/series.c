@@ -194,12 +194,14 @@ static int rbdSeriesInternal(double *reliabilities, double *output, unsigned cha
             data[0].numTimes = numTimes;
 
             /* Directly invoke the Series RBD Worker */
-            (void)(*fpWorker)(&data[0]);
+            res = (*fpWorker)(&data[0]);
         }
 
         /* Wait for created threads completion */
         for (idx = 1; idx < numCores; idx++) {
-            waitThread(threadHandles, idx - 1);
+            if (waitThread(threadHandles, idx - 1) < 0) {
+                res = -1;
+            }
         }
         /* Free Thread ID array */
         free(threadHandles);
@@ -215,7 +217,7 @@ static int rbdSeriesInternal(double *reliabilities, double *output, unsigned cha
         data[0].numTimes = numTimes;
 
         /* Directly invoke the Series RBD Worker */
-        (void)(*fpWorker)(&data[0]);
+        res = (*fpWorker)(&data[0]);
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 

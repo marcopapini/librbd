@@ -50,8 +50,11 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void rbdFailureDensityWorkerSve(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN FUNCTION_TARGET("+sve") int rbdFailureDensityWorkerSve(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
     svfloat64_t vNdR;
     svfloat64_t vNdZeros;
@@ -84,6 +87,8 @@ HIDDEN FUNCTION_TARGET("+sve") void rbdFailureDensityWorkerSve(double *reliabili
         /* Increment current time instant */
         idx += vectorSize;
     }
+
+    return 0;
 }
 
 

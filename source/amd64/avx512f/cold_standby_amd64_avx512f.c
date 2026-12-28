@@ -48,10 +48,10 @@ static void rbdColdStandbyStepVNdAvx512f(__mmask8 mask, struct rbdColdStandbyDat
  * Parameters:
  *      data: Cold Stand-by RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx512f") void *rbdColdStandbyWorkerAvx512f(struct rbdColdStandbyData *data)
+HIDDEN FUNCTION_TARGET("avx512f") int rbdColdStandbyWorkerAvx512f(struct rbdColdStandbyData *data)
 {
     unsigned int time;
     __mmask8 mask;
@@ -77,7 +77,7 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdColdStandbyWorkerAvx512f(struct rbdCo
         rbdColdStandbyStepVNdAvx512f(mask, data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 

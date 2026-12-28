@@ -137,15 +137,13 @@ HIDDEN void rbdIntegralWorkspaceFree(struct rbdIntegralWorkspace *ws)
  *      arg: pointer to an Integral RBD data structure provided as void *
  *           to be compliant with the SMP computation of the RBD Integral
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdIntegralWorker(void *arg)
+HIDDEN int rbdIntegralWorker(void *arg)
 {
     /* Compute integral over assigned batch */
-    (void)rbdIntegralRange((struct rbdIntegralData *)arg);
-
-    return NULL;
+    return rbdIntegralRange((struct rbdIntegralData *)arg);
 }
 
 /**
@@ -168,15 +166,13 @@ HIDDEN void *rbdIntegralWorker(void *arg)
  *      arg: pointer to an Integral RBD data structure provided as void *
  *           to be compliant with the SMP computation of the RBD Integral
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdIntegralOffsetWorker(void *arg)
+HIDDEN int rbdIntegralOffsetWorker(void *arg)
 {
     /* Apply prefix carry offset over assigned batch */
-    (void)rbdIntegralApplyOffset((const struct rbdIntegralData *)arg);
-
-    return NULL;
+    return rbdIntegralApplyOffset((const struct rbdIntegralData *)arg);
 }
 
 /**
@@ -426,12 +422,14 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
 
         if (res == 0) {
             /* Directly invoke the Integral Worker for core 0 */
-            (void)rbdIntegralWorker(&data[0]);
+            res = rbdIntegralWorker(&data[0]);
         }
 
         /* Wait for Pass 1 threads completion */
         for (idx = 1U; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1U);
+            if (waitThread(threadHandles, idx - 1U) < 0) {
+                res = -1;
+            }
         }
 
         /* For non-convolved integrals (K == 0), merge block totals and apply prefix offsets (Pass 2) */
@@ -454,12 +452,14 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
 
             if (res == 0) {
                 /* Directly invoke the Offset Worker for core 1 on the main thread */
-                (void)rbdIntegralOffsetWorker(&data[1]);
+                res = rbdIntegralOffsetWorker(&data[1]);
             }
 
             /* Wait for Pass 2 threads completion */
             for (idx = 2U; idx < numCores; ++idx) {
-                waitThread(threadHandles, idx - 2U);
+                if (waitThread(threadHandles, idx - 2U) < 0) {
+                    res = -1;
+                }
             }
         }
 
@@ -476,7 +476,7 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
         data[0].output = output;
 
         /* Directly invoke the Integral Worker */
-        (void)rbdIntegralWorker(&data[0]);
+        res = rbdIntegralWorker(&data[0]);
     }
 
     /* Free Integral RBD data array */
@@ -510,7 +510,7 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
     }
 
     /* Directly invoke the Integral Worker */
-    (void)rbdIntegralWorker(&data[0]);
+    res = rbdIntegralWorker(&data[0]);
 #endif /* CPU_SMP != 0 */
 
     /* Free temporary local workspace if allocated */

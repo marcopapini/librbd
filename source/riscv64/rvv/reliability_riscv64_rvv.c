@@ -46,10 +46,10 @@
  * Parameters:
  *      data: Unreliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdUnreliabilityWorkerRvv(struct rbdUnreliabilityData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdUnreliabilityWorkerRvv(struct rbdUnreliabilityData *data)
 {
     unsigned int time;
     unsigned long int vl;
@@ -75,7 +75,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdUnreliabilityWorkerRvv(struct rbdUnre
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -96,10 +96,10 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdUnreliabilityWorkerRvv(struct rbdUnre
  * Parameters:
  *      data: Reliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdReliabilitySumWorkerRvv(struct rbdReliabilityData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdReliabilitySumWorkerRvv(struct rbdReliabilityData *data)
 {
     unsigned int time;
     unsigned long int vl;
@@ -128,7 +128,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdReliabilitySumWorkerRvv(struct rbdRel
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 

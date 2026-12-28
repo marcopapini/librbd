@@ -50,10 +50,10 @@
  *                      It is provided as a void * to be compliant with the SMP computation of the
  *                      RBD BDD Evaluation
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdBddWorker(void *arg)
+HIDDEN int rbdBddWorker(void *arg)
 {
     struct rbdBddData *data;
 

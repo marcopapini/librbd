@@ -50,10 +50,10 @@ static void rbdBridgeIdenticalStepVNdRvv(struct rbdBridgeData *data, unsigned in
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdBridgeGenericWorkerRvv(struct rbdBridgeData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdBridgeGenericWorkerRvv(struct rbdBridgeData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -82,7 +82,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdBridgeGenericWorkerRvv(struct rbdBrid
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -103,10 +103,10 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdBridgeGenericWorkerRvv(struct rbdBrid
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdBridgeIdenticalWorkerRvv(struct rbdBridgeData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdBridgeIdenticalWorkerRvv(struct rbdBridgeData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -135,7 +135,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdBridgeIdenticalWorkerRvv(struct rbdBr
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 

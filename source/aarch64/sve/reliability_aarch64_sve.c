@@ -46,10 +46,10 @@
  * Parameters:
  *      data: Unreliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdUnreliabilityWorkerSve(struct rbdUnreliabilityData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdUnreliabilityWorkerSve(struct rbdUnreliabilityData *data)
 {
     unsigned int time;
     unsigned int vectorSize;
@@ -77,7 +77,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdUnreliabilityWorkerSve(struct rbdUnrelia
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -98,10 +98,10 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdUnreliabilityWorkerSve(struct rbdUnrelia
  * Parameters:
  *      data: Reliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdReliabilitySumWorkerSve(struct rbdReliabilityData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdReliabilitySumWorkerSve(struct rbdReliabilityData *data)
 {
     unsigned int time;
     unsigned int vectorSize;
@@ -132,7 +132,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdReliabilitySumWorkerSve(struct rbdReliab
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 

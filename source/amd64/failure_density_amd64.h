@@ -29,10 +29,10 @@
 
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for amd64 AVX instruction set */
-void rbdFailureDensityWorkerAvx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorkerAvx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
-void rbdFailureDensityWorkerAvx512f(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorkerAvx512f(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

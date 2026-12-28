@@ -41,12 +41,12 @@ struct rbdBridgeData
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdBridgeGenericWorker(void *arg);
-void *rbdBridgeIdenticalWorker(void *arg);
+int rbdBridgeGenericWorker(void *arg);
+int rbdBridgeIdenticalWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdBridgeGenericWorkerNoarch(struct rbdBridgeData *data);
-void *rbdBridgeIdenticalWorkerNoarch(struct rbdBridgeData *data);
+int rbdBridgeGenericWorkerNoarch(struct rbdBridgeData *data);
+int rbdBridgeIdenticalWorkerNoarch(struct rbdBridgeData *data);
 
 
 #endif /* BRIDGE_H_ */

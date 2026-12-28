@@ -29,18 +29,18 @@
 
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for amd64 AVX instruction set */
-void *rbdKooNFillWorkerAvx(struct rbdKooNFillData *data);
-void *rbdKooNGenericShannonWorkerAvx(struct rbdKooNGenericShannonData *data);
-void *rbdKooNIdenticalWorkerAvx(struct rbdKooNIdenticalData *data);
+int rbdKooNFillWorkerAvx(struct rbdKooNFillData *data);
+int rbdKooNGenericShannonWorkerAvx(struct rbdKooNGenericShannonData *data);
+int rbdKooNIdenticalWorkerAvx(struct rbdKooNIdenticalData *data);
 
 /* Platform-specific functions for amd64 FMA3 instruction set */
-void *rbdKooNGenericShannonWorkerFma3(struct rbdKooNGenericShannonData *data);
-void *rbdKooNIdenticalWorkerFma3(struct rbdKooNIdenticalData *data);
+int rbdKooNGenericShannonWorkerFma3(struct rbdKooNGenericShannonData *data);
+int rbdKooNIdenticalWorkerFma3(struct rbdKooNIdenticalData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
-void *rbdKooNFillWorkerAvx512f(struct rbdKooNFillData *data);
-void *rbdKooNGenericShannonWorkerAvx512f(struct rbdKooNGenericShannonData *data);
-void *rbdKooNIdenticalWorkerAvx512f(struct rbdKooNIdenticalData *data);
+int rbdKooNFillWorkerAvx512f(struct rbdKooNFillData *data);
+int rbdKooNGenericShannonWorkerAvx512f(struct rbdKooNGenericShannonData *data);
+int rbdKooNIdenticalWorkerAvx512f(struct rbdKooNIdenticalData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

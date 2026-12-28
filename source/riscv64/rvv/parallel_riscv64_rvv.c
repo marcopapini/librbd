@@ -50,10 +50,10 @@ static void rbdParallelIdenticalStepVNdRvv(struct rbdParallelData *data, unsigne
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdParallelGenericWorkerRvv(struct rbdParallelData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdParallelGenericWorkerRvv(struct rbdParallelData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -82,7 +82,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdParallelGenericWorkerRvv(struct rbdPa
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -103,10 +103,10 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdParallelGenericWorkerRvv(struct rbdPa
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdParallelIdenticalWorkerRvv(struct rbdParallelData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdParallelIdenticalWorkerRvv(struct rbdParallelData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -135,7 +135,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdParallelIdenticalWorkerRvv(struct rbd
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 

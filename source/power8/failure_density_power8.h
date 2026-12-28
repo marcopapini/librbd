@@ -29,7 +29,7 @@
 
 #if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for POWER8 VSX instruction set */
-void rbdFailureDensityWorkerVsx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorkerVsx(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

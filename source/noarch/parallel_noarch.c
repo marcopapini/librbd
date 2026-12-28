@@ -49,10 +49,10 @@ static void rbdParallelIdenticalStepS1d(struct rbdParallelData *data, unsigned i
  *      arg: this parameter shall be the pointer to a Parallel RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Parallel RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelGenericWorker(void *arg)
+HIDDEN int rbdParallelGenericWorker(void *arg)
 {
     struct rbdParallelData *data;
 
@@ -81,10 +81,10 @@ HIDDEN void *rbdParallelGenericWorker(void *arg)
  *      arg: this parameter shall be the pointer to a Parallel RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Parallel RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelIdenticalWorker(void *arg)
+HIDDEN int rbdParallelIdenticalWorker(void *arg)
 {
     struct rbdParallelData *data;
 
@@ -113,10 +113,10 @@ HIDDEN void *rbdParallelIdenticalWorker(void *arg)
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelGenericWorkerNoarch(struct rbdParallelData *data)
+HIDDEN int rbdParallelGenericWorkerNoarch(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -131,7 +131,7 @@ HIDDEN void *rbdParallelGenericWorkerNoarch(struct rbdParallelData *data)
         time += data->numCores;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -152,10 +152,10 @@ HIDDEN void *rbdParallelGenericWorkerNoarch(struct rbdParallelData *data)
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdParallelIdenticalWorkerNoarch(struct rbdParallelData *data)
+HIDDEN int rbdParallelIdenticalWorkerNoarch(struct rbdParallelData *data)
 {
     unsigned int time;
 
@@ -170,7 +170,7 @@ HIDDEN void *rbdParallelIdenticalWorkerNoarch(struct rbdParallelData *data)
         time += data->numCores;
     }
 
-    return NULL;
+    return 0;
 }
 
 

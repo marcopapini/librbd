@@ -50,10 +50,10 @@ static void rbdParallelIdenticalStepVNdSve(svbool_t pg, struct rbdParallelData *
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelGenericWorkerSve(struct rbdParallelData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdParallelGenericWorkerSve(struct rbdParallelData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -84,7 +84,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelGenericWorkerSve(struct rbdParal
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -105,10 +105,10 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelGenericWorkerSve(struct rbdParal
  * Parameters:
  *      data: Parallel RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelIdenticalWorkerSve(struct rbdParallelData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdParallelIdenticalWorkerSve(struct rbdParallelData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -139,7 +139,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdParallelIdenticalWorkerSve(struct rbdPar
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 

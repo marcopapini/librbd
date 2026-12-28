@@ -48,10 +48,10 @@ static void rbdHotStandbyStepS1d(struct rbdHotStandbyData *data, unsigned int ti
  *      arg: this parameter shall be the pointer to a Hot Stand-by RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Hot Stand-by RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdHotStandbyWorker(void *arg)
+HIDDEN int rbdHotStandbyWorker(void *arg)
 {
     struct rbdHotStandbyData *data;
 
@@ -80,10 +80,10 @@ HIDDEN void *rbdHotStandbyWorker(void *arg)
  * Parameters:
  *      data: Hot Stand-by RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdHotStandbyWorkerNoarch(struct rbdHotStandbyData *data)
+HIDDEN int rbdHotStandbyWorkerNoarch(struct rbdHotStandbyData *data)
 {
     unsigned int time;
 
@@ -98,7 +98,7 @@ HIDDEN void *rbdHotStandbyWorkerNoarch(struct rbdHotStandbyData *data)
         time += data->numCores;
     }
 
-    return NULL;
+    return 0;
 }
 
 

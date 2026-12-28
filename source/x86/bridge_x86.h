@@ -29,8 +29,8 @@
 
 #if (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for x86 SSE2 instruction set */
-void *rbdBridgeGenericWorkerSse2(struct rbdBridgeData *data);
-void *rbdBridgeIdenticalWorkerSse2(struct rbdBridgeData *data);
+int rbdBridgeGenericWorkerSse2(struct rbdBridgeData *data);
+int rbdBridgeIdenticalWorkerSse2(struct rbdBridgeData *data);
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
 
 

@@ -29,8 +29,8 @@
 
 #if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for POWER8 VSX instruction set */
-void *rbdParallelGenericWorkerVsx(struct rbdParallelData *data);
-void *rbdParallelIdenticalWorkerVsx(struct rbdParallelData *data);
+int rbdParallelGenericWorkerVsx(struct rbdParallelData *data);
+int rbdParallelIdenticalWorkerVsx(struct rbdParallelData *data);
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */
 
 

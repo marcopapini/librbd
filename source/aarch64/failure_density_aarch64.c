@@ -50,17 +50,19 @@
  *      failureDensity: computed Failure Density function
  *      numTimes: number of time instants
  *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
+HIDDEN int rbdFailureDensityWorker(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT)
 {
 #if !defined(COMPILER_VS)
     if (aarch64SveSupported()) {
-        rbdFailureDensityWorkerSve(reliability, failureDensity, numTimes, deltaT);
-        return;
+        return rbdFailureDensityWorkerSve(reliability, failureDensity, numTimes, deltaT);
     }
 #endif /* !defined(COMPILER_VS) */
 
-    rbdFailureDensityWorkerNeon(reliability, failureDensity, numTimes, deltaT);
+    return rbdFailureDensityWorkerNeon(reliability, failureDensity, numTimes, deltaT);
 }
 
 

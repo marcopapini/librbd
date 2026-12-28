@@ -45,10 +45,10 @@
  * Parameters:
  *      data: Unreliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("sse2") void *rbdUnreliabilityWorkerSse2(struct rbdUnreliabilityData *data)
+HIDDEN FUNCTION_TARGET("sse2") int rbdUnreliabilityWorkerSse2(struct rbdUnreliabilityData *data)
 {
     unsigned int time;
     __m128d v2dRes;
@@ -76,7 +76,7 @@ HIDDEN FUNCTION_TARGET("sse2") void *rbdUnreliabilityWorkerSse2(struct rbdUnreli
         _mm_store_sd(&data->unreliability[time], capReliabilityV2dSse2(v2dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -97,10 +97,10 @@ HIDDEN FUNCTION_TARGET("sse2") void *rbdUnreliabilityWorkerSse2(struct rbdUnreli
  * Parameters:
  *      data: Reliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("sse2") void *rbdReliabilitySumWorkerSse2(struct rbdReliabilityData *data)
+HIDDEN FUNCTION_TARGET("sse2") int rbdReliabilitySumWorkerSse2(struct rbdReliabilityData *data)
 {
     unsigned int time;
     __m128d v2dRes;
@@ -132,7 +132,7 @@ HIDDEN FUNCTION_TARGET("sse2") void *rbdReliabilitySumWorkerSse2(struct rbdRelia
         _mm_store_sd(&data->output[time], capReliabilityV2dSse2(v2dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 

@@ -48,10 +48,10 @@
  *      arg: this parameter shall be the pointer to a Series RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Series RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesGenericWorker(void *arg)
+HIDDEN int rbdSeriesGenericWorker(void *arg)
 {
     struct rbdSeriesData *data;
 
@@ -88,10 +88,10 @@ HIDDEN void *rbdSeriesGenericWorker(void *arg)
  *      arg: this parameter shall be the pointer to a Series RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Series RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesIdenticalWorker(void *arg)
+HIDDEN int rbdSeriesIdenticalWorker(void *arg)
 {
     struct rbdSeriesData *data;
 

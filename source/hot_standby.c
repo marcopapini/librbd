@@ -99,7 +99,10 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
     }
 
     /* Compute Failure Density of the Primary component */
-    rbdFailureDensityWorker(&reliabilities[0], &primaryFailureDensity[0], numTimes, deltaT);
+    if (rbdFailureDensityWorker(&reliabilities[0], &primaryFailureDensity[0], numTimes, deltaT) < 0) {
+        free(primaryFailureDensity);
+        return -1;
+    }
 
     /* Configure forward-only integral: \int_0^t f_pri(\tau) * R_swi(\tau) d\tau */
     forwardFactors[0] = primaryFailureDensity;
@@ -173,12 +176,14 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
             data[0].numTimes = numTimes;
 
             /* Directly invoke the Hot Stand-by RBD Worker */
-            (void)rbdHotStandbyWorker(&data[0]);
+            res = rbdHotStandbyWorker(&data[0]);
         }
 
         /* Wait for created threads completion */
         for (idx = 1; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1);
+            if (waitThread(threadHandles, idx - 1) < 0) {
+                res = -1;
+            }
         }
         /* Free Thread ID array */
         free(threadHandles);
@@ -194,7 +199,7 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
         data[0].numTimes = numTimes;
 
         /* Directly invoke the Hot Stand-by RBD Worker */
-        (void)rbdHotStandbyWorker(&data[0]);
+        res = rbdHotStandbyWorker(&data[0]);
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 

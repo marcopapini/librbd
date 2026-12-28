@@ -29,15 +29,15 @@
 
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for amd64 AVX instruction set */
-void *rbdParallelGenericWorkerAvx(struct rbdParallelData *data);
-void *rbdParallelIdenticalWorkerAvx(void *arg);
+int rbdParallelGenericWorkerAvx(struct rbdParallelData *data);
+int rbdParallelIdenticalWorkerAvx(void *arg);
 
 /* Platform-specific functions for amd64 FMA3 instruction set */
-void *rbdParallelGenericWorkerFma3(struct rbdParallelData *data);
+int rbdParallelGenericWorkerFma3(struct rbdParallelData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
-void *rbdParallelGenericWorkerAvx512f(struct rbdParallelData *data);
-void *rbdParallelIdenticalWorkerAvx512f(struct rbdParallelData *data);
+int rbdParallelGenericWorkerAvx512f(struct rbdParallelData *data);
+int rbdParallelIdenticalWorkerAvx512f(struct rbdParallelData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

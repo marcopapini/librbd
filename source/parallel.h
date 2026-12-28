@@ -41,12 +41,12 @@ struct rbdParallelData
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdParallelGenericWorker(void *arg);
-void *rbdParallelIdenticalWorker(void *arg);
+int rbdParallelGenericWorker(void *arg);
+int rbdParallelIdenticalWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdParallelGenericWorkerNoarch(struct rbdParallelData *data);
-void *rbdParallelIdenticalWorkerNoarch(struct rbdParallelData *data);
+int rbdParallelGenericWorkerNoarch(struct rbdParallelData *data);
+int rbdParallelIdenticalWorkerNoarch(struct rbdParallelData *data);
 
 
 #endif /* PARALLEL_H_ */

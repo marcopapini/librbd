@@ -48,10 +48,10 @@
  *      arg: this parameter shall be the pointer to a Hot Stand-by RBD data. It is provided as a void *
  *                      to be compliant with the SMP computation of the Hot Stand-by RBD
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdHotStandbyWorker(void *arg)
+HIDDEN int rbdHotStandbyWorker(void *arg)
 {
     struct rbdHotStandbyData *data;
 

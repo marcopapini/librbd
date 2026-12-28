@@ -50,10 +50,10 @@ static void rbdSeriesIdenticalStepVNdSve(svbool_t pg, struct rbdSeriesData *data
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesGenericWorkerSve(struct rbdSeriesData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdSeriesGenericWorkerSve(struct rbdSeriesData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -84,7 +84,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesGenericWorkerSve(struct rbdSeriesD
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -105,10 +105,10 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesGenericWorkerSve(struct rbdSeriesD
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesIdenticalWorkerSve(struct rbdSeriesData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdSeriesIdenticalWorkerSve(struct rbdSeriesData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -139,7 +139,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdSeriesIdenticalWorkerSve(struct rbdSerie
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 

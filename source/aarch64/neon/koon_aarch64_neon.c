@@ -56,10 +56,10 @@ static float64x1_t rbdKooNGenericShannonStepV1dNeon(struct rbdKooNGenericShannon
  * Parameters:
  *      data: Fill KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+simd") void *rbdKooNFillWorkerNeon(struct rbdKooNFillData *data)
+HIDDEN FUNCTION_TARGET("+simd") int rbdKooNFillWorkerNeon(struct rbdKooNFillData *data)
 {
     unsigned int time;
     float64x2_t m128d;
@@ -80,7 +80,7 @@ HIDDEN FUNCTION_TARGET("+simd") void *rbdKooNFillWorkerNeon(struct rbdKooNFillDa
         data->output[time++] = data->value;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -102,10 +102,10 @@ HIDDEN FUNCTION_TARGET("+simd") void *rbdKooNFillWorkerNeon(struct rbdKooNFillDa
  * Parameters:
  *      data: Generic KooN for Shannon Decomposition RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *data)
+HIDDEN int rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *data)
 {
     unsigned int time;
 
@@ -128,7 +128,7 @@ HIDDEN void *rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *d
         rbdKooNGenericShannonV1dNeon(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -150,10 +150,10 @@ HIDDEN void *rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *d
  * Parameters:
  *      data: Identical KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdKooNIdenticalWorkerNeon(struct rbdKooNIdenticalData *data)
+HIDDEN int rbdKooNIdenticalWorkerNeon(struct rbdKooNIdenticalData *data)
 {
     unsigned int time;
 
@@ -220,7 +220,7 @@ HIDDEN void *rbdKooNIdenticalWorkerNeon(struct rbdKooNIdenticalData *data)
         }
     }
 
-    return NULL;
+    return 0;
 }
 
 

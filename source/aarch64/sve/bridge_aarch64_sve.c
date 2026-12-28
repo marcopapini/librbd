@@ -50,10 +50,10 @@ static void rbdBridgeIdenticalStepVNdSve(svbool_t pg, struct rbdBridgeData *data
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeGenericWorkerSve(struct rbdBridgeData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdBridgeGenericWorkerSve(struct rbdBridgeData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -84,7 +84,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeGenericWorkerSve(struct rbdBridgeD
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -105,10 +105,10 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeGenericWorkerSve(struct rbdBridgeD
  * Parameters:
  *      data: Bridge RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeIdenticalWorkerSve(struct rbdBridgeData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdBridgeIdenticalWorkerSve(struct rbdBridgeData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -139,7 +139,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdBridgeIdenticalWorkerSve(struct rbdBridg
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 

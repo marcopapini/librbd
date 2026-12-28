@@ -45,10 +45,10 @@
  * Parameters:
  *      data: Unreliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+simd") void *rbdUnreliabilityWorkerNeon(struct rbdUnreliabilityData *data)
+HIDDEN FUNCTION_TARGET("+simd") int rbdUnreliabilityWorkerNeon(struct rbdUnreliabilityData *data)
 {
     unsigned int time;
     float64x2_t v2dRes;
@@ -77,7 +77,7 @@ HIDDEN FUNCTION_TARGET("+simd") void *rbdUnreliabilityWorkerNeon(struct rbdUnrel
         vst1_f64(&data->unreliability[time], capReliabilityV1dNeon(v1dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -98,10 +98,10 @@ HIDDEN FUNCTION_TARGET("+simd") void *rbdUnreliabilityWorkerNeon(struct rbdUnrel
  * Parameters:
  *      data: Reliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+simd") void *rbdReliabilitySumWorkerNeon(struct rbdReliabilityData *data)
+HIDDEN FUNCTION_TARGET("+simd") int rbdReliabilitySumWorkerNeon(struct rbdReliabilityData *data)
 {
     unsigned int time;
     float64x2_t v2dRes;
@@ -135,7 +135,7 @@ HIDDEN FUNCTION_TARGET("+simd") void *rbdReliabilitySumWorkerNeon(struct rbdReli
         vst1_f64(&data->output[time], capReliabilityV1dNeon(v1dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 

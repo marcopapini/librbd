@@ -53,10 +53,10 @@ static svfloat64_t rbdKooNGenericShannonStepVNdSve(svbool_t pg, struct rbdKooNGe
  * Parameters:
  *      data: Fill KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNFillWorkerSve(struct rbdKooNFillData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdKooNFillWorkerSve(struct rbdKooNFillData *data)
 {
     svbool_t pg;
     unsigned int time;
@@ -80,7 +80,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNFillWorkerSve(struct rbdKooNFillData
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -102,10 +102,10 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNFillWorkerSve(struct rbdKooNFillData
  * Parameters:
  *      data: Generic KooN for Shannon Decomposition RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNGenericShannonWorkerSve(struct rbdKooNGenericShannonData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdKooNGenericShannonWorkerSve(struct rbdKooNGenericShannonData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -136,7 +136,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNGenericShannonWorkerSve(struct rbdKo
         time += vectorSize;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -158,10 +158,10 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNGenericShannonWorkerSve(struct rbdKo
  * Parameters:
  *      data: Identical KooN RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNIdenticalWorkerSve(struct rbdKooNIdenticalData *data)
+HIDDEN FUNCTION_TARGET("+sve") int rbdKooNIdenticalWorkerSve(struct rbdKooNIdenticalData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -209,7 +209,7 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdKooNIdenticalWorkerSve(struct rbdKooNIde
         }
     }
 
-    return NULL;
+    return 0;
 }
 
 

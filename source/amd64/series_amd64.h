@@ -29,12 +29,12 @@
 
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for amd64 AVX instruction set */
-void *rbdSeriesGenericWorkerAvx(struct rbdSeriesData *data);
-void *rbdSeriesIdenticalWorkerAvx(struct rbdSeriesData *data);
+int rbdSeriesGenericWorkerAvx(struct rbdSeriesData *data);
+int rbdSeriesIdenticalWorkerAvx(struct rbdSeriesData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
-void *rbdSeriesGenericWorkerAvx512f(struct rbdSeriesData *data);
-void *rbdSeriesIdenticalWorkerAvx512f(struct rbdSeriesData *data);
+int rbdSeriesGenericWorkerAvx512f(struct rbdSeriesData *data);
+int rbdSeriesIdenticalWorkerAvx512f(struct rbdSeriesData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

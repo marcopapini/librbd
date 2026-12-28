@@ -29,11 +29,11 @@
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for AArch64 NEON instruction set */
-void *rbdBddWorkerNeon(struct rbdBddData *data);
+int rbdBddWorkerNeon(struct rbdBddData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
 #if !defined(COMPILER_VS)
-void *rbdBddWorkerSve(struct rbdBddData *data);
+int rbdBddWorkerSve(struct rbdBddData *data);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 

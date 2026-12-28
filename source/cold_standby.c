@@ -100,7 +100,10 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
     }
 
     /* Compute Failure Density of the Primary component */
-    rbdFailureDensityWorker(&reliabilities[0], &primaryFailureDensity[0], numTimes, deltaT);
+    if (rbdFailureDensityWorker(&reliabilities[0], &primaryFailureDensity[0], numTimes, deltaT) < 0) {
+        free(primaryFailureDensity);
+        return -1;
+    }
 
     /* Configure convolved integral: \int_0^t f_pri(\tau) * R_swi(\tau) * R_sec(t - \tau) d\tau */
     forwardFactors[0] = primaryFailureDensity;
@@ -173,12 +176,14 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
             data[0].numTimes = numTimes;
 
             /* Directly invoke the Cold Stand-by RBD Worker */
-            (void)rbdColdStandbyWorker(&data[0]);
+            res = rbdColdStandbyWorker(&data[0]);
         }
 
         /* Wait for created threads completion */
         for (idx = 1; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1);
+            if (waitThread(threadHandles, idx - 1) < 0) {
+                res = -1;
+            }
         }
         /* Free Thread ID array */
         free(threadHandles);
@@ -193,7 +198,7 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
         data[0].numTimes = numTimes;
 
         /* Directly invoke the Cold Stand-by RBD Worker */
-        (void)rbdColdStandbyWorker(&data[0]);
+        res = rbdColdStandbyWorker(&data[0]);
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 

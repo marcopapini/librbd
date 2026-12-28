@@ -41,12 +41,12 @@ struct rbdSeriesData
 
 
 /* Platform-generic and platform-specific functions */
-void *rbdSeriesGenericWorker(void *arg);
-void *rbdSeriesIdenticalWorker(void *arg);
+int rbdSeriesGenericWorker(void *arg);
+int rbdSeriesIdenticalWorker(void *arg);
 
 /* Platform-generic functions */
-void *rbdSeriesGenericWorkerNoarch(struct rbdSeriesData *data);
-void *rbdSeriesIdenticalWorkerNoarch(struct rbdSeriesData *data);
+int rbdSeriesGenericWorkerNoarch(struct rbdSeriesData *data);
+int rbdSeriesIdenticalWorkerNoarch(struct rbdSeriesData *data);
 
 
 #endif /* SERIES_H_ */

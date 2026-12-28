@@ -29,9 +29,9 @@
 
 #if defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for RISC-V 64bit RVV instruction set */
-void *rbdKooNFillWorkerRvv(struct rbdKooNFillData *data);
-void *rbdKooNGenericShannonWorkerRvv(struct rbdKooNGenericShannonData *data);
-void *rbdKooNIdenticalWorkerRvv(struct rbdKooNIdenticalData *data);
+int rbdKooNFillWorkerRvv(struct rbdKooNFillData *data);
+int rbdKooNGenericShannonWorkerRvv(struct rbdKooNGenericShannonData *data);
+int rbdKooNIdenticalWorkerRvv(struct rbdKooNIdenticalData *data);
 #endif /* defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0) */
 
 

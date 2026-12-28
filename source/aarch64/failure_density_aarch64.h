@@ -29,11 +29,11 @@
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for aarch64 NEON instruction set */
-void rbdFailureDensityWorkerNeon(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorkerNeon(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 
 /* Platform-specific functions for aarch64 SVE instruction set */
 #if !defined(COMPILER_VS)
-void rbdFailureDensityWorkerSve(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
+int rbdFailureDensityWorkerSve(double *reliability, double *failureDensity, unsigned int numTimes, double deltaT);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 

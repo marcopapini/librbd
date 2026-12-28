@@ -50,10 +50,10 @@ static void rbdSeriesIdenticalStepVNdRvv(struct rbdSeriesData *data, unsigned in
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdSeriesGenericWorkerRvv(struct rbdSeriesData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdSeriesGenericWorkerRvv(struct rbdSeriesData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -82,7 +82,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdSeriesGenericWorkerRvv(struct rbdSeri
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 
@@ -104,10 +104,10 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdSeriesGenericWorkerRvv(struct rbdSeri
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("arch=+v") void *rbdSeriesIdenticalWorkerRvv(struct rbdSeriesData *data)
+HIDDEN FUNCTION_TARGET("arch=+v") int rbdSeriesIdenticalWorkerRvv(struct rbdSeriesData *data)
 {
     unsigned int batchSize;
     unsigned int time;
@@ -136,7 +136,7 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdSeriesIdenticalWorkerRvv(struct rbdSe
         time += vl;
     }
 
-    return NULL;
+    return 0;
 }
 
 /**

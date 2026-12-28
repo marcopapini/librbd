@@ -585,12 +585,14 @@ EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
 
         if (res == 0) {
             /* Directly invoke the RBD BDD Worker */
-            (void)rbdBddWorker(&bddData[0]);
+            res = rbdBddWorker(&bddData[0]);
         }
 
         /* Wait for created threads completion */
         for(idx = 1; idx < numCores; ++idx) {
-            waitThread(threadHandles, idx - 1);
+            if (waitThread(threadHandles, idx - 1) < 0) {
+                res = -1;
+            }
         }
         /* Free Thread ID array */
         free(threadHandles);
@@ -598,7 +600,7 @@ EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
     else {
 #endif /* CPU_SMP */
         /* Directly invoke the RBD BDD Worker */
-        (void)rbdBddWorker(&bddData[0]);
+        res = rbdBddWorker(&bddData[0]);
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 

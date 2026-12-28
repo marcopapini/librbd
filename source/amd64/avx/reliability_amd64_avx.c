@@ -45,10 +45,10 @@
  * Parameters:
  *      data: Unreliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx") void *rbdUnreliabilityWorkerAvx(struct rbdUnreliabilityData *data)
+HIDDEN FUNCTION_TARGET("avx") int rbdUnreliabilityWorkerAvx(struct rbdUnreliabilityData *data)
 {
     unsigned int time;
     __m256d v4dRes;
@@ -86,7 +86,7 @@ HIDDEN FUNCTION_TARGET("avx") void *rbdUnreliabilityWorkerAvx(struct rbdUnreliab
         _mm_store_sd(&data->unreliability[time], capReliabilityV2dAvx(v2dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -107,10 +107,10 @@ HIDDEN FUNCTION_TARGET("avx") void *rbdUnreliabilityWorkerAvx(struct rbdUnreliab
  * Parameters:
  *      data: Reliability RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN FUNCTION_TARGET("avx") void *rbdReliabilitySumWorkerAvx(struct rbdReliabilityData *data)
+HIDDEN FUNCTION_TARGET("avx") int rbdReliabilitySumWorkerAvx(struct rbdReliabilityData *data)
 {
     unsigned int time;
     __m256d v4dRes;
@@ -154,7 +154,7 @@ HIDDEN FUNCTION_TARGET("avx") void *rbdReliabilitySumWorkerAvx(struct rbdReliabi
         _mm_store_sd(&data->output[time], capReliabilityV2dAvx(v2dRes));
     }
 
-    return NULL;
+    return 0;
 }
 
 

@@ -29,15 +29,15 @@
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for AArch64 NEON instruction set */
-void *rbdKooNFillWorkerNeon(struct rbdKooNFillData *data);
-void *rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *data);
-void *rbdKooNIdenticalWorkerNeon(struct rbdKooNIdenticalData *data);
+int rbdKooNFillWorkerNeon(struct rbdKooNFillData *data);
+int rbdKooNGenericShannonWorkerNeon(struct rbdKooNGenericShannonData *data);
+int rbdKooNIdenticalWorkerNeon(struct rbdKooNIdenticalData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
 #if !defined(COMPILER_VS)
-void *rbdKooNFillWorkerSve(struct rbdKooNFillData *data);
-void *rbdKooNGenericShannonWorkerSve(struct rbdKooNGenericShannonData *data);
-void *rbdKooNIdenticalWorkerSve(struct rbdKooNIdenticalData *data);
+int rbdKooNFillWorkerSve(struct rbdKooNFillData *data);
+int rbdKooNGenericShannonWorkerSve(struct rbdKooNGenericShannonData *data);
+int rbdKooNIdenticalWorkerSve(struct rbdKooNIdenticalData *data);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 

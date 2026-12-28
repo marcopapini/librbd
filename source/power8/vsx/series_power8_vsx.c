@@ -51,10 +51,10 @@ static void rbdSeriesIdenticalStepV1dVsx(struct rbdSeriesData *data, unsigned in
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesGenericWorkerVsx(struct rbdSeriesData *data)
+HIDDEN int rbdSeriesGenericWorkerVsx(struct rbdSeriesData *data)
 {
     unsigned int time;
 
@@ -77,7 +77,7 @@ HIDDEN void *rbdSeriesGenericWorkerVsx(struct rbdSeriesData *data)
         rbdSeriesGenericStepV1dVsx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 /**
@@ -98,10 +98,10 @@ HIDDEN void *rbdSeriesGenericWorkerVsx(struct rbdSeriesData *data)
  * Parameters:
  *      data: Series RBD data structure
  *
- * Return (void *):
- *  NULL
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
  */
-HIDDEN void *rbdSeriesIdenticalWorkerVsx(struct rbdSeriesData *data)
+HIDDEN int rbdSeriesIdenticalWorkerVsx(struct rbdSeriesData *data)
 {
     unsigned int time;
 
@@ -136,7 +136,7 @@ HIDDEN void *rbdSeriesIdenticalWorkerVsx(struct rbdSeriesData *data)
         rbdSeriesIdenticalStepV1dVsx(data, time);
     }
 
-    return NULL;
+    return 0;
 }
 
 
