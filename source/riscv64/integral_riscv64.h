@@ -29,8 +29,10 @@
 
 #if defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for RISC-V 64bit RVV instruction set */
-vfloat64m1_t rbdIntegralColdStandbyVNdRvv(struct rbdColdStandbyData *data, unsigned int time, unsigned long int vl);
-vfloat64m1_t rbdIntegralHotStandbyVNdRvv(struct rbdHotStandbyData *data, unsigned int time, unsigned long int vl);
+int rbdIntegralPrepareVNdRvv(const struct rbdIntegralConfig *srcConfig, struct rbdIntegralWorkspace *ws, struct rbdIntegralPrepared *prepared);
+int rbdIntegralRangeVNdRvv(struct rbdIntegralData *data);
+int rbdIntegralApplyOffsetVNdRvv(const struct rbdIntegralData *data);
+int rbdIntegralFftVNdRvv(const struct rbdIntegralData *data);
 #endif /* defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0) */
 
 

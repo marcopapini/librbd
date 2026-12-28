@@ -110,9 +110,9 @@ struct rbdKooNGenericShannonRecursionData
  */
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
-    unsigned long long alignAddr;
+    uintptr_t alignAddr;
     RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
-    alignAddr = ((unsigned long long)(&data->buff) + sizeof(double) - 1) & ~(sizeof(double) - 1);
+    alignAddr = ((uintptr_t)(&data->buff) + sizeof(double) - 1U) & ~(uintptr_t)(sizeof(double) - 1U);
     data->s1dR = (double *)alignAddr;
 }
 #endif /* defined(ARCH_UNKNOWN) || (CPU_ENABLE_SIMD == 0) */
@@ -273,18 +273,36 @@ static inline ALWAYS_INLINE int ceilDivision(int dividend, int divisor)
  * Return (unsigned int):
  *  next power of 2 of n
  */
-static inline unsigned int nextPow2(unsigned int n)
+static inline ALWAYS_INLINE unsigned int nextPow2(unsigned int n)
 {
-    if (n == 0) {
-        return 1;
+    if (n == 0U) {
+        return 1U;
+    }
+    if (n > (1U << 31U)) {
+        return 0U;
     }
     n--;
-    n |= n >> 1;
-    n |= n >> 2;
-    n |= n >> 4;
-    n |= n >> 8;
-    n |= n >> 16;
-    return n + 1;
+    n |= n >> 1U;
+    n |= n >> 2U;
+    n |= n >> 4U;
+    n |= n >> 8U;
+    n |= n >> 16U;
+    return n + 1U;
+}
+
+static inline ALWAYS_INLINE unsigned int log2_u32(unsigned int n)
+{
+    const unsigned int log2_lut[] = {0xAAAAAAAAU, 0xCCCCCCCCU, 0xF0F0F0F0U, 0xFF00FF00U, 0xFFFF0000U};
+    unsigned int log2_n;
+
+    /* Compute log2(n) */
+    log2_n = (n & log2_lut[0U]) != 0U;
+    log2_n |= ((n & log2_lut[4U]) != 0U) << 4U;
+    log2_n |= ((n & log2_lut[3U]) != 0U) << 3U;
+    log2_n |= ((n & log2_lut[2U]) != 0U) << 2U;
+    log2_n |= ((n & log2_lut[1U]) != 0U) << 1U;
+
+    return log2_n;
 }
 
 
@@ -389,7 +407,7 @@ unsigned int getNumberOfCores(void);
  * Compute the number of cores in SMP system used to analyze RBD block
  *
  * Input:
- *      int numTimes
+ *      unsigned int numTimes
  *
  * Output:
  *      None
@@ -400,10 +418,10 @@ unsigned int getNumberOfCores(void);
  * Parameters:
  *      numTimes: total number of time instants
  *
- * Return (int):
+ * Return (unsigned int):
  *  Batch size
  */
-int computeNumCores(int numTimes);
+unsigned int computeNumCores(unsigned int numTimes);
 #endif /* CPU_SMP != 0 */
 
 

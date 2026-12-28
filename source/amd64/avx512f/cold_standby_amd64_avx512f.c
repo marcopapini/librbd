@@ -25,7 +25,6 @@
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_amd64.h"
 #include "../cold_standby_amd64.h"
-#include "../integral_amd64.h"
 
 
 static void rbdColdStandbyStepVNdAvx512f(__mmask8 mask, struct rbdColdStandbyData *data, unsigned int time);
@@ -64,8 +63,6 @@ HIDDEN FUNCTION_TARGET("avx512f") void *rbdColdStandbyWorkerAvx512f(struct rbdCo
     while ((time + V8D) <= data->numTimes) {
         /* Prefetch for next iteration */
         prefetchRead(data->primaryReliability, 1, data->numTimes, time + (data->numCores * V8D));
-        prefetchRead(data->primaryFailureDensity, 1, data->numTimes, time + (data->numCores * V8D));
-        prefetchRead(data->standbyReliabilityRev, 1, data->numTimes, time + (data->numCores * V8D));
         prefetchWrite(data->output, 1, data->numTimes, time + (data->numCores * V8D));
         /* Compute reliability of Cold Stand-by RBD at current time instant */
         rbdColdStandbyStepVNdAvx512f((__mmask8)0xFFU, data, time);
@@ -114,7 +111,7 @@ static FUNCTION_TARGET("avx512f") void rbdColdStandbyStepVNdAvx512f(__mmask8 mas
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     vNdPri = _mm512_maskz_loadu_pd(mask, &data->primaryReliability[time]);
-    vNdTmp = rbdIntegralColdStandbyVNdAvx512f(mask, data, time);
+    vNdTmp = _mm512_maskz_loadu_pd(mask, &data->output[time]);
     vNdRes = _mm512_maskz_add_pd(mask, vNdTmp, vNdPri);
 
     /* Cap the computed reliability and set it into output array */

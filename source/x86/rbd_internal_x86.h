@@ -48,6 +48,7 @@ struct rbdKooNGenericShannonRecursionData
 
 
 extern const __m128d v2dZeros;
+extern const __m128d v2dMinusZeros;
 extern const __m128d v2dOnes;
 extern const __m128d v2dTwos;
 extern const __m128d v2dHalfs;
@@ -77,9 +78,9 @@ extern const __m128d v2dHalfs;
  */
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
-    unsigned long alignAddr;
+    uintptr_t alignAddr;
     RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
-    alignAddr = ((unsigned long)(&data->buff) + sizeof(__m128d) - 1) & ~(sizeof(__m128d) - 1);
+    alignAddr = ((uintptr_t)(&data->buff) + sizeof(__m128d) - 1U) & ~(uintptr_t)(sizeof(__m128d) - 1U);
     data->s1dR = (double *)alignAddr;
     data->v2dR = (__m128d *)alignAddr;
 }

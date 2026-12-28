@@ -4,6 +4,7 @@ C_SRCS += \
 ../source/bridge.c \
 ../source/cold_standby.c \
 ../source/hot_standby.c \
+../source/integral.c \
 ../source/koon.c \
 ../source/parallel.c \
 ../source/reliability.c \
@@ -14,6 +15,7 @@ C_DEPS += \
 ./source/bridge.d \
 ./source/cold_standby.d \
 ./source/hot_standby.d \
+./source/integral.d \
 ./source/koon.d \
 ./source/parallel.d \
 ./source/reliability.d \
@@ -24,6 +26,7 @@ OBJS_AR += \
 ./source/bridge.ar.o \
 ./source/cold_standby.ar.o \
 ./source/hot_standby.ar.o \
+./source/integral.ar.o \
 ./source/koon.ar.o \
 ./source/parallel.ar.o \
 ./source/reliability.ar.o \
@@ -34,6 +37,7 @@ OBJS_SO += \
 ./source/bridge.so.o \
 ./source/cold_standby.so.o \
 ./source/hot_standby.so.o \
+./source/integral.so.o \
 ./source/koon.so.o \
 ./source/parallel.so.o \
 ./source/reliability.so.o \

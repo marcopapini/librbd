@@ -25,577 +25,1635 @@
 #if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_power8.h"
 #include "../integral_power8.h"
+#include "../../fft.h"
 
 
 /**
- * rbdIntegralHotStandbyCommonVsx
+ * Vector of Kahan compensated accumulator for POWER8 VSX 128bit
+ */
+struct rbdIntegralKahanAccV2dVsx
+{
+    double64x2 sum;                         /* Accumulated compensated sum */
+    double64x2 c;                           /* Kahan compensation error term */
+};
+
+
+static int rbdIntegralReduceForwardV2dVsx(const double * const *factors, unsigned int numFactors, unsigned int numTimes, double *output);
+static int rbdIntegralPrepareReversedV2dVsx(const double * const *factors, unsigned int numFactors, unsigned int numTimes, unsigned char alreadyReversed, double *output);
+static double64x2 rbdIntegralStepV2dVsx(const struct rbdIntegralConfig *config, unsigned int time);
+static double64x2 rbdIntegralStepV1dVsx(const struct rbdIntegralConfig *config, unsigned int time);
+
+
+/**
+ * rbdIntegralKahanInitV2dVsx
  *
- * Compute the common part of the integral for Hot Stand-by functions with POWER8 VSX 128bit
+ * Initialize internal Kahan summation accumulator with POWER8 VSX 128bit
  *
  * Input:
- *      struct rbdHotStandbyData *data
- *      unsigned int time
- *      double64x2 *v2dOutC
+ *      None
+ *
+ * Output:
+ *      struct rbdIntegralKahanAccV2dVsx *acc
+ *
+ * Description:
+ *  This function initializes the internal Kahan summation accumulator
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      acc: Kahan summation accumulator to be initialized
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") void rbdIntegralKahanInitV2dVsx(
+        struct rbdIntegralKahanAccV2dVsx *acc)
+{
+    /* Initialize the Kahan summation accumulator */
+    acc->sum = v2dZeros;
+    acc->c = v2dZeros;
+}
+
+/**
+ * rbdIntegralKahanAddV2dVsx
+ *
+ * Accumulate a value using Kahan's method with POWER8 VSX 128bit
+ *
+ * Input:
+ *      struct rbdIntegralKahanAccV2dVsx *acc
+ *      double64x2 val
+ *
+ * Output:
+ *      struct rbdIntegralKahanAccV2dVsx *acc
+ *
+ * Description:
+ *  This function accumulates a value using Kahan's method
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      acc: Kahan summation accumulator
+ *      val: value to be added
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") void rbdIntegralKahanAddV2dVsx(
+        struct rbdIntegralKahanAccV2dVsx *acc,
+        double64x2 val)
+{
+    double64x2 v2dY;
+    double64x2 v2dTSum;
+
+    /* Accumulate the value using Kahan's method */
+    v2dY = vec_sub(val, acc->c);
+    v2dTSum = vec_add(acc->sum, v2dY);
+    acc->c = vec_sub(vec_sub(v2dTSum, acc->sum), v2dY);
+    acc->sum = v2dTSum;
+}
+
+/**
+ * rbdIntegralKahanAddMulV2dVsx
+ *
+ * Accumulate a product of two values using Kahan's method with POWER8 VSX 128bit
+ *
+ * Input:
+ *      struct rbdIntegralKahanAccV2dVsx *acc
+ *      double64x2 valA
+ *      double64x2 valB
+ *
+ * Output:
+ *      struct rbdIntegralKahanAccV2dVsx *acc
+ *
+ * Description:
+ *  This function accumulates the product (valA * valB) using Kahan's method
+ *  with fused multiply-subtract exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      acc: Kahan summation accumulator
+ *      valA: first factor to be multiplied
+ *      valB: second factor to be multiplied
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") void rbdIntegralKahanAddMulV2dVsx(
+        struct rbdIntegralKahanAccV2dVsx *acc,
+        double64x2 valA,
+        double64x2 valB)
+{
+    double64x2 v2dY;
+    double64x2 v2dTSum;
+
+    /* Accumulate the product (valA * valB) using Kahan's method */
+    v2dY = vec_msub(valA, valB, acc->c);
+    v2dTSum = vec_add(acc->sum, v2dY);
+    acc->c = vec_sub(vec_sub(v2dTSum, acc->sum), v2dY);
+    acc->sum = v2dTSum;
+}
+
+/**
+ * rbdIntegralKahanFinalizeV2dVsx
+ *
+ * Finalize the compensated accumulated sum using Kahan's method with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralKahanAccV2dVsx *acc
  *
  * Output:
  *      None
  *
  * Description:
- *  This function computes the common part of the integral for a Hot Stand-by RBD step
- *  exploiting POWER8 VSX 128bit.
- *  It computes the common part of $\int_0^t{f_{pri}(\tau) R_{swi}(\tau) d\tau}$
- *  where f_{pri} is the failure density of the primary component and R_{swi} is the
- *  reliability of the switch component.
- *  To minimize the numerical error, this function uses the Kahan's method.
+ *  This function finalizes the computation of the compensated accumulated sum
+ *  exploiting POWER8 VSX 128bit
  *
  * Parameters:
- *      data: Hot Stand-by RBD data structure
- *      time: current time instant over which Hot Stand-by RBD shall be computed
- *      v2dOutC: filled with the Kahan's method compensation value
+ *      acc: Kahan summation accumulator
  *
  * Return (double64x2):
- *  The common part of the integral for Hot Stand-by computation
+ *  The compensated accumulated sum
  */
-static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralHotStandbyCommonVsx(
-        struct rbdHotStandbyData *data,
-        unsigned int time,
-        double64x2 *v2dOutC)
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralKahanFinalizeV2dVsx(
+        const struct rbdIntegralKahanAccV2dVsx *acc)
 {
-    double64x2 v2dSum;
-    double64x2 v2dC;
-    double64x2 v2dRelS;
-    double64x2 v2dFailP;
-    double64x2 v2dY;
-    double64x2 v2dTSum;
+    /* Return the accumulated sum compensated using Kahan's method */
+    return vec_sub(acc->sum, acc->c);
+}
+
+/**
+ * rbdIntegralKahanPeekAddV2dVsx
+ *
+ * Add a value to a Kahan accumulator without mutating it with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralKahanAccV2dVsx *acc
+ *      double64x2 val
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function adds a value to a Kahan accumulator using Kahan's method
+ *  without updating the accumulator exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      acc: Kahan summation accumulator
+ *      val: value to be added
+ *
+ * Return (double64x2):
+ *  The compensated accumulated sum
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralKahanPeekAddV2dVsx(
+        const struct rbdIntegralKahanAccV2dVsx *acc,
+        double64x2 val)
+{
+    struct rbdIntegralKahanAccV2dVsx tmp;
+
+    /* Create a copy of the Kahan summation accumulator */
+    tmp = *acc;
+    /* Add the value to the temporary Kahan accumulator and finalize the result */
+    rbdIntegralKahanAddV2dVsx(&tmp, val);
+    return rbdIntegralKahanFinalizeV2dVsx(&tmp);
+}
+
+/**
+ * rbdIntegralKahanHsumV2dVsx
+ *
+ * Horizontally merge lanes of a Kahan accumulator with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralKahanAccV2dVsx *acc
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function performs the horizontal merge of all lanes of a vector Kahan accumulator
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      acc: Kahan summation accumulator
+ *
+ * Return (double64x2):
+ *  The horizontally merged accumulated sum
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralKahanHsumV2dVsx(
+        const struct rbdIntegralKahanAccV2dVsx *acc)
+{
+    struct rbdIntegralKahanAccV2dVsx merged;
+    double64x2 v2dSwapSum;
+    double64x2 v2dSwapC;
+
+    merged = *acc;
+    v2dSwapSum = vec_xxpermdi(merged.sum, merged.sum, 0x02);
+    v2dSwapC = vec_xxpermdi(merged.c, merged.c, 0x02);
+
+    /* Merge Lane 1 sum and negated compensation term into Lane 0 */
+    rbdIntegralKahanAddV2dVsx(&merged, v2dSwapSum);
+    rbdIntegralKahanAddV2dVsx(&merged, vec_sub(v2dZeros, v2dSwapC));
+
+    return rbdIntegralKahanFinalizeV2dVsx(&merged);
+}
+
+/**
+ * rbdIntegralEvalForwardV1dVsx
+ *
+ * Evaluate product of forward factors at the current time instant with POWER8 VSX 64bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function evaluates the product of M forward factors included in the provided
+ *  RBD integral configuration at the provided current time instant in Lane 0 (Lane 1 = 0.0)
+ *  exploiting POWER8 VSX 64bit
+ *
+ * Parameters:
+ *      config: RBD integral configuration
+ *      time: current time instant
+ *
+ * Return (double64x2):
+ *  The product of forward factors at the current time instant in Lane 0
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralEvalForwardV1dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    double64x2 v2dProd;
     unsigned int idx;
 
-    v2dSum  = v2dZeros;
-    v2dC = v2dZeros;
+    /* The product of M forward factors is 1 when M is 0 */
+    if (config->numForward == 0U) {
+        return vec_insert(1.0, v2dZeros, 0);
+    }
 
-    /* For each pair of internal time instants... */
-    idx = 1;
-    while ((idx + V2D) <= time) {
-        /* Load $f_{pri}(\tau)$ to $f_{pri}(\tau+3)$ */
-        v2dFailP = vectorLoad(&data->primaryFailureDensity[idx]);
-        /* Load $R_{swi}(\tau)$ to $R_{swi}(\tau+3)$ */
-        v2dRelS = vectorLoad(&data->switchReliability[idx]);
+    /* Perform the product of the M forward factors */
+    v2dProd = vec_insert(config->forwardFactors[0][time], v2dZeros, 0);
+    for (idx = 1U; idx < config->numForward; ++idx) {
+        v2dProd = vec_mul(v2dProd, vec_insert(config->forwardFactors[idx][time], v2dZeros, 0));
+    }
 
-        /**
-         * Compute $R_{swi}(\tau) \cdot f_{pri}(\tau)$ for four steps at once
-         * Weight is 1.0 (internal trapezoidal nodes)
-         * This product is implicit with FMA operation
-         */
+    return v2dProd;
+}
 
-        /* Add the current products to the result using the SIMD Kahan's method */
-        v2dY = vec_msub(v2dFailP, v2dRelS, v2dC);
-        v2dTSum = vec_add(v2dSum, v2dY);
-        v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-        v2dSum = v2dTSum;
+/**
+ * rbdIntegralEvalForwardBroadcastV2dVsx
+ *
+ * Evaluate product of forward factors at the current time instant with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function evaluates the product of M forward factors included in the provided
+ *  RBD integral configuration at the provided current time instant
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      config: RBD integral configuration
+ *      time: current time instant
+ *
+ * Return (double64x2):
+ *  The product of forward factors at the current time instant
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralEvalForwardBroadcastV2dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    double64x2 v2dProd;
+    unsigned int idx;
 
-        /* Increment index (tau) */
+    /* The product of M forward factors is 1 when M is 0 */
+    if (config->numForward == 0U) {
+        return v2dOnes;
+    }
+
+    /* Perform the product of the M forward factors */
+    v2dProd = vec_splats(config->forwardFactors[0][time]);
+    for (idx = 1U; idx < config->numForward; ++idx) {
+        v2dProd = vec_mul(v2dProd, vec_splats(config->forwardFactors[idx][time]));
+    }
+
+    return v2dProd;
+}
+
+/**
+ * rbdIntegralEvalForwardV2dVsx
+ *
+ * Evaluate product of forward factors at the time instants [time, time + 1] with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function evaluates the product of M forward factors included in the provided
+ *  RBD integral configuration at the provided time instants [time, time + 1]
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      config: RBD integral configuration
+ *      time: current time instants
+ *
+ * Return (double64x2):
+ *  The product of forward factors at the current time instants
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralEvalForwardV2dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    double64x2 v2dProd;
+    unsigned int idx;
+
+    /* The product of M forward factors is 1 when M is 0 */
+    if (config->numForward == 0U) {
+        return v2dOnes;
+    }
+
+    /* Perform the product of the M forward factors */
+    v2dProd = vectorLoad(&config->forwardFactors[0][time]);
+    for (idx = 1U; idx < config->numForward; ++idx) {
+        v2dProd = vec_mul(v2dProd, vectorLoad(&config->forwardFactors[idx][time]));
+    }
+
+    return v2dProd;
+}
+
+/**
+ * rbdIntegralEvalConvolvedV1dVsx
+ *
+ * Evaluate product of convolved factors at the current shifted time instant (time - tau)
+ * with POWER8 VSX 64bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *      unsigned int tau
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function evaluates the product of K convolved factors included in the provided
+ *  RBD integral configuration at the provided current shifted time instant (time - tau)
+ *  in Lane 0 (Lane 1 = 0.0) exploiting POWER8 VSX 64bit
+ *
+ * Parameters:
+ *      config: RBD integral configuration
+ *      time: current time instant
+ *      tau: current shift time instant
+ *
+ * Return (double64x2):
+ *  The product of convolved factors at the current shifted time instant in Lane 0
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralEvalConvolvedV1dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time,
+        unsigned int tau)
+{
+    double64x2 v2dProd;
+    unsigned int idx;
+    unsigned int cIdx;
+
+    /* The product of K convolved factors is 1 when K is 0 */
+    if (config->numConvolved == 0U) {
+        return vec_insert(1.0, v2dZeros, 0);
+    }
+
+    /* Compute the index of the shifted time instant */
+    cIdx = ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) != 0U)
+         ? ((config->numTimes - 1U - time) + tau)
+         : (time - tau);
+
+    /* Perform the product of the K convolved factors */
+    v2dProd = vec_insert(config->convolvedFactors[0][cIdx], v2dZeros, 0);
+    for (idx = 1U; idx < config->numConvolved; ++idx) {
+        v2dProd = vec_mul(v2dProd, vec_insert(config->convolvedFactors[idx][cIdx], v2dZeros, 0));
+    }
+
+    return v2dProd;
+}
+
+/**
+ * rbdIntegralEvalConvolvedBroadcastV2dVsx
+ *
+ * Evaluate product of convolved factors at the current shifted time instant (time - tau)
+ * with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *      unsigned int tau
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function evaluates the product of K convolved factors included in the provided
+ *  RBD integral configuration at the provided current shifted time instant (time - tau)
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      config: RBD integral configuration
+ *      time: current time instant
+ *      tau: current shift time instant
+ *
+ * Return (double64x2):
+ *  The product of convolved factors at the current shifted time instant
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralEvalConvolvedBroadcastV2dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time,
+        unsigned int tau)
+{
+    double64x2 v2dProd;
+    unsigned int idx;
+    unsigned int cIdx;
+
+    /* The product of K convolved factors is 1 when K is 0 */
+    if (config->numConvolved == 0U) {
+        return v2dOnes;
+    }
+
+    /* Compute the index of the shifted time instant */
+    cIdx = ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) != 0U)
+         ? ((config->numTimes - 1U - time) + tau)
+         : (time - tau);
+
+    /* Perform the product of the K convolved factors */
+    v2dProd = vec_splats(config->convolvedFactors[0][cIdx]);
+    for (idx = 1U; idx < config->numConvolved; ++idx) {
+        v2dProd = vec_mul(v2dProd, vec_splats(config->convolvedFactors[idx][cIdx]));
+    }
+
+    return v2dProd;
+}
+
+/**
+ * rbdIntegralEvalConvolvedPairV2dVsx
+ *
+ * Evaluate product of convolved factors for two consecutive target instants [time + 1, time] at shift tau
+ * with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *      unsigned int tau
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function evaluates the product of K convolved factors included in the provided
+ *  RBD integral configuration for two consecutive target instants [time + 1, time] at shift tau
+ *  exploiting POWER8 VSX 128bit.
+ *  It is responsible to compute:
+ * - G(time + 1 - tau)
+ * - G(time - tau)
+ *
+ * Parameters:
+ *      config: RBD integral configuration
+ *      time: current time instant
+ *      tau: current shift time instant
+ *
+ * Return (double64x2):
+ *  The product of convolved factors at the current shifted time instants
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralEvalConvolvedPairV2dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time,
+        unsigned int tau)
+{
+    double64x2 v2dProd;
+    unsigned int idx;
+    unsigned int baseIdx;
+
+    /* The product of K convolved factors is 1 when K is 0 */
+    if (config->numConvolved == 0U) {
+        return v2dOnes;
+    }
+
+    /* Are the convolved factors already reversed? */
+    if ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) != 0U) {
+        /* Base time (time + 1 - \tau) corresponds to index (numTimes - 2 - time + \tau) */
+        baseIdx = (config->numTimes - 2U - time) + tau;
+        /* Perform the product of the K convolved factors */
+        v2dProd = vectorLoad(&config->convolvedFactors[0][baseIdx]);
+        for (idx = 1U; idx < config->numConvolved; ++idx) {
+            v2dProd = vec_mul(v2dProd, vectorLoad(&config->convolvedFactors[idx][baseIdx]));
+        }
+        return v2dProd;
+    }
+
+    /* Base time (time + 1 - \tau) corresponds to index (time - \tau) */
+    baseIdx = time - tau;
+    /* Perform the product of the K convolved factors */
+    v2dProd = vectorLoad(&config->convolvedFactors[0][baseIdx]);
+    for (idx = 1U; idx < config->numConvolved; ++idx) {
+        v2dProd = vec_mul(v2dProd, vectorLoad(&config->convolvedFactors[idx][baseIdx]));
+    }
+    /* Swap lanes to get K convolved factors at times [time + 1 - \tau, time - \tau] */
+    return vec_xxpermdi(v2dProd, v2dProd, 0x02);
+}
+
+/**
+ * rbdIntegralEvalConvolvedTauV2dVsx
+ *
+ * Evaluate product of convolved factors for a single target instant time at [tau, tau + 1]
+ * with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *      unsigned int tau
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function evaluates the product of K convolved factors included in the provided
+ *  RBD integral configuration for a single target instant time at [tau, tau + 1]
+ *  exploiting POWER8 VSX 128bit.
+ *  It is responsible to compute:
+ * - G(time - tau)
+ * - G(time - tau - 1)
+ *
+ * Parameters:
+ *      config: RBD integral configuration
+ *      time: current time instant
+ *      tau: current shift time instant
+ *
+ * Return (double64x2):
+ *  The product of convolved factors at the current shifted time instants
+ */
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 rbdIntegralEvalConvolvedTauV2dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time,
+        unsigned int tau)
+{
+    double64x2 v2dProd;
+    unsigned int idx;
+    unsigned int baseIdx;
+
+    /* The product of K convolved factors is 1 when K is 0 */
+    if (config->numConvolved == 0U) {
+        return v2dOnes;
+    }
+
+    /* Are the convolved factors already reversed? */
+    if ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) != 0U) {
+        /* Base time (time - \tau) corresponds to index (numTimes - 1 - time + \tau) */
+        baseIdx = (config->numTimes - 1U - time) + tau;
+        /* Perform the product of the K convolved factors */
+        v2dProd = vectorLoad(&config->convolvedFactors[0][baseIdx]);
+        for (idx = 1U; idx < config->numConvolved; ++idx) {
+            v2dProd = vec_mul(v2dProd, vectorLoad(&config->convolvedFactors[idx][baseIdx]));
+        }
+        return v2dProd;
+    }
+
+    /* Base time (time - \tau) corresponds to index (time - \tau - 1) */
+    baseIdx = time - tau - 1U;
+    /* Perform the product of the K convolved factors */
+    v2dProd = vectorLoad(&config->convolvedFactors[0][baseIdx]);
+    for (idx = 1U; idx < config->numConvolved; ++idx) {
+        v2dProd = vec_mul(v2dProd, vectorLoad(&config->convolvedFactors[idx][baseIdx]));
+    }
+    /* Swap lanes to get K convolved factors at times [time - \tau, time - \tau - 1] */
+    return vec_xxpermdi(v2dProd, v2dProd, 0x02);
+}
+
+
+/**
+ * rbdIntegralPrepareV2dVsx
+ *
+ * Prepare a thread-safe read-only integral configuration before SMP execution with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *srcConfig
+ *      struct rbdIntegralWorkspace *ws
+ *
+ * Output:
+ *      struct rbdIntegralPrepared *prepared
+ *
+ * Description:
+ *  For convolved integrals (K > 0) when a workspace with capacity >= numTimes is supplied,
+ *  pre-reduces M forward factors (if M > 1) and K convolved factors (if K > 1 or not yet
+ *  reversed) into ws once in O(T) exploiting POWER8 VSX 128bit.
+ *
+ * Parameters:
+ *      srcConfig: source RBD integral configuration
+ *      ws: optional reusable scratch workspace
+ *      prepared: prepared thread-safe RBD integral data structure
+ *
+ * Return (int):
+ *  0 if the thread-safe integral configuration has been successfully created, -1 otherwise
+ */
+HIDDEN FUNCTION_TARGET("vsx") int rbdIntegralPrepareV2dVsx(
+        const struct rbdIntegralConfig *srcConfig,
+        struct rbdIntegralWorkspace *ws,
+        struct rbdIntegralPrepared *prepared)
+{
+    unsigned char alreadyRev;
+
+    /* Validate input parameters */
+    if ((rbdIntegralValidateConfig(srcConfig) != 0) || (prepared == NULL)) {
+        return -1;
+    }
+
+    /* Initialize the thread-safe integral configuration */
+    prepared->config = *srcConfig;
+    prepared->forwardPtr = NULL;
+    prepared->convolvedPtr = NULL;
+
+    /* If K == 0, single-pass O(T) scan is faster without extra scratch round-trips */
+    if (srcConfig->numConvolved == 0U) {
+        return 0;
+    }
+
+    /* Pre-reduce multi-factor or unreversed integrands if a suitable workspace is supplied */
+    if ((ws != NULL) && (ws->capacity >= srcConfig->numTimes)) {
+        /* Reduce forward multi-factors */
+        if ((srcConfig->numForward > 1U) && (ws->forwardScratch != NULL)) {
+            if (rbdIntegralReduceForwardV2dVsx(
+                    srcConfig->forwardFactors, srcConfig->numForward,
+                    srcConfig->numTimes, ws->forwardScratch) == 0) {
+                prepared->forwardPtr = ws->forwardScratch;
+                prepared->config.forwardFactors = &prepared->forwardPtr;
+                prepared->config.numForward = 1U;
+            }
+        }
+
+        /* Reduce convolved multi-factors or convolved unreversed single-factor */
+        if (((srcConfig->numConvolved > 1U) ||
+             ((srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) &&
+            (ws->reversedScratch != NULL)) {
+            alreadyRev = !!(srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
+            if (rbdIntegralPrepareReversedV2dVsx(
+                    srcConfig->convolvedFactors, srcConfig->numConvolved,
+                    srcConfig->numTimes, alreadyRev, ws->reversedScratch) == 0) {
+                prepared->convolvedPtr = ws->reversedScratch;
+                prepared->config.convolvedFactors = &prepared->convolvedPtr;
+                prepared->config.numConvolved = 1U;
+                prepared->config.flags |= RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED;
+            }
+        }
+    }
+
+    return 0;
+}
+
+/**
+ * rbdIntegralRangeV2dVsx
+ *
+ * Compute trapezoidal integral over the half-open time range
+ * [data->rangeStart, data->rangeEnd) with POWER8 VSX 128bit
+ *
+ * Input:
+ *      struct rbdIntegralData *data
+ *
+ * Output:
+ *      struct rbdIntegralData *data
+ *
+ * Description:
+ *  This function computes the trapezoidal integral over the half-open
+ *  time range [data->rangeStart, data->rangeEnd) exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      data: RBD integral batch data structure
+ *
+ * Return (int):
+ *  0 if the RBD Integral has been successfully computed, -1 otherwise
+ */
+HIDDEN FUNCTION_TARGET("vsx") int rbdIntegralRangeV2dVsx(struct rbdIntegralData *data)
+{
+    const struct rbdIntegralConfig *config;
+    double *output;
+    unsigned int rangeStart;
+    unsigned int rangeEnd;
+    struct rbdIntegralKahanAccV2dVsx acc;
+    unsigned char isLocal;
+    unsigned int idxStart;
+    unsigned int idxEnd;
+    unsigned int idx;
+    double64x2 v2dDeltaT;
+    double64x2 v2dCurr;
+    double64x2 v2dHalf;
+    double64x2 v2dShift;
+    double64x2 v2dDelta;
+    double64x2 v2dPairSum;
+    double64x2 v2dOut;
+
+    /* Validate input parameters */
+    if ((data == NULL) || (rbdIntegralValidateConfig(data->config) != 0) ||
+        (data->output == NULL) || (data->rangeEnd > data->config->numTimes)) {
+        return -1;
+    }
+
+    config = data->config;
+    output = data->output;
+    rangeStart = data->rangeStart;
+    rangeEnd = data->rangeEnd;
+
+    if (rangeStart >= rangeEnd) {
+        return 0;
+    }
+
+    isLocal = !!(config->flags & RBD_INTEGRAL_FLAG_SLICE_LOCAL);
+
+    /* Forward-only path (K == 0): O(rangeEnd - rangeStart) scan */
+    if (config->numConvolved == 0U) {
+        /* Set the accumulator with the carry register */
+        acc.sum = vec_splats(data->carry.sum);
+        acc.c = vec_splats(data->carry.c);
+
+        /* Compute left-most and right-most bounds */
+        if (isLocal != 0U) {
+            idxStart = 0U;
+            idxEnd = rangeEnd - rangeStart;
+        }
+        else {
+            idxStart = rangeStart;
+            idxEnd = rangeEnd;
+        }
+
+        /* Is the left-most bound to be evaluated equal to 0? */
+        if (rangeStart == 0U) {
+            output[0] = 0.0;
+            /* Seed accumulator with left boundary at 0 (trapezoidal weight 0.5) */
+            rbdIntegralKahanAddMulV2dVsx(&acc, rbdIntegralEvalForwardBroadcastV2dVsx(config, 0U), v2dHalfs);
+            idx = 1U;
+        }
+        else {
+            /* Resume directly from the accumulator */
+            idx = idxStart;
+        }
+
+        v2dDeltaT = vec_splats(config->deltaT);
+
+        /* For each time instant to be processed (blocks of 2 time instants)... */
+        while ((idx + V2D) <= idxEnd) {
+            /* Load [f0, f1] */
+            v2dCurr = rbdIntegralEvalForwardV2dVsx(config, idx);
+            /* Compute trapezoidal deltas: [0.5*f0, f0+0.5*f1] */
+            v2dShift = vec_mergeh(v2dZeros, v2dCurr);
+            v2dDelta = vec_madd(v2dCurr, v2dHalfs, v2dShift);
+
+            /* Compute and store [output[idx], output[idx+1]] */
+            v2dOut = vec_mul(rbdIntegralKahanPeekAddV2dVsx(&acc, v2dDelta), v2dDeltaT);
+            vectorStore(&output[idx], v2dOut);
+
+            /* Advance both lanes of running Kahan state by [f0+f1, f0+f1] */
+            v2dPairSum = vec_add(v2dCurr, vec_xxpermdi(v2dCurr, v2dCurr, 0x02));
+            rbdIntegralKahanAddV2dVsx(&acc, v2dPairSum);
+            idx += V2D;
+        }
+
+        /* Is 1 time instant remaining? */
+        if (idx < idxEnd) {
+            /* Load f0 in Lane 0 (Lane 1 = 0.0) */
+            v2dCurr = rbdIntegralEvalForwardV1dVsx(config, idx);
+            /* Compute trapezoidal delta: 0.5*f0 */
+            v2dHalf = vec_mul(v2dCurr, v2dHalfs);
+            /* Compute and store output[idx] */
+            v2dOut = vec_mul(rbdIntegralKahanPeekAddV2dVsx(&acc, v2dHalf), v2dDeltaT);
+            output[idx] = vec_extract(v2dOut, 0);
+            /* Update Kahan state adding f0 */
+            rbdIntegralKahanAddV2dVsx(&acc, v2dCurr);
+        }
+
+        /* Store low lane back to scalar carry register */
+        data->carry.sum = vec_extract(acc.sum, 0);
+        data->carry.c = vec_extract(acc.c, 0);
+
+        return 0;
+    }
+
+    /* Convolution path (K > 0) requires global indexing [0 .. rangeEnd) */
+    if (isLocal != 0U) {
+        return -1;
+    }
+
+    /* Skip time instant 0 */
+    idx = rangeStart;
+    if (idx == 0U) {
+        output[0] = 0.0;
+        idx = 1U;
+    }
+
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    while ((idx + V2D) <= rangeEnd) {
+        /* Compute 2 consecutive convolution integrals at once */
+        vectorStore(&output[idx], rbdIntegralStepV2dVsx(config, idx));
         idx += V2D;
     }
 
-    /* Is 1 time instant remaining? (Tail handling, purely in vector) */
-    if (idx < time) {
-        /**
-         * Lane 0 gets the initial node 0.5 * f_{pri}(0) * R_{swi}(0)
-         * Lane 1 gets the tail node f_{pri}(\tau) * R_{swi}(\tau)
-         */
-        v2dFailP = vec_insert(data->primaryFailureDensity[idx],
-                              vec_splats(0.5 * data->primaryFailureDensity[0]), 1);
-        v2dRelS = vec_insert(data->switchReliability[idx],
-                             vec_splats(data->switchReliability[0]), 1);
+    /* Is 1 time instant remaining? */
+    if (idx < rangeEnd) {
+        /* Compute remaining convolution integral */
+        output[idx] = vec_extract(rbdIntegralStepV1dVsx(config, idx), 0);
+    }
+
+    return 0;
+}
+
+/**
+ * rbdIntegralApplyOffsetV2dVsx
+ *
+ * Add scaled carry prefix offset to an integral range with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function finalizes Pass 2 of the SMP parallel prefix-scan, adding the
+ *  scaled carry prefix offset to every element in [data->rangeStart, data->rangeEnd)
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      data: RBD integral batch data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, -1 otherwise
+ */
+HIDDEN FUNCTION_TARGET("vsx") int rbdIntegralApplyOffsetV2dVsx(const struct rbdIntegralData *data)
+{
+    const struct rbdIntegralConfig *config;
+    double *output;
+    unsigned int rangeStart;
+    unsigned int rangeEnd;
+    unsigned int idxStart;
+    unsigned int idxEnd;
+    unsigned int idx;
+    double64x2 v2dOffset;
+    double64x2 v2dVal;
+
+    /* Validate input parameters */
+    if ((data == NULL) || (rbdIntegralValidateConfig(data->config) != 0) ||
+        (data->output == NULL) || (data->rangeEnd > data->config->numTimes)) {
+        return -1;
+    }
+
+    config = data->config;
+    output = data->output;
+    rangeStart = data->rangeStart;
+    rangeEnd = data->rangeEnd;
+
+    if (rangeStart >= rangeEnd) {
+        return 0;
+    }
+
+    /* Compute left-most and right-most bounds */
+    if ((config->flags & RBD_INTEGRAL_FLAG_SLICE_LOCAL) != 0U) {
+        idxStart = 0U;
+        idxEnd = rangeEnd - rangeStart;
     }
     else {
-        /**
-         * Lane 0 gets the initial node 0.5 * f_{pri}(0) * R_{swi}(0)
-         * Lane 1 gets 0.0 so it doesn't alter its accumulator
-         */
-        v2dFailP = vec_insert(0.5 * data->primaryFailureDensity[0], v2dZeros, 0);
-        v2dRelS = vec_insert(data->switchReliability[0], v2dZeros, 0);
+        idxStart = rangeStart;
+        idxEnd = rangeEnd;
     }
 
-    /**
-     * Compute $R_{swi}(\tau) \cdot f_{pri}(\tau)$ for up to two steps at once
-     * This product is implicit with FMA operation
-     */
+    /* Finalize and scale scalar prefix carry offset */
+    v2dOffset = vec_mul(vec_sub(vec_splats(data->carry.sum), vec_splats(data->carry.c)), vec_splats(config->deltaT));
 
-    /* Add the current products to the result using the SIMD Kahan's method */
-    v2dY = vec_msub(v2dFailP, v2dRelS, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-    v2dSum = v2dTSum;
-
-    /**
-     * Horizontal reduction to merge the two lanes
-     * - Swap the results
-     * - Add Lane 1 to Lane 0 (and viceversa) using Kahan's method
-     * - Compensate the result using Kahan's method with the swapped compensation value
-     * - Ensure that the result and the compensation values among the two lanes are identical
-     */
-
-    /* Swap Lanes 0 and 1 */
-    v2dRelS = vec_xxpermdi(v2dSum, v2dSum, 0x02);
-    v2dFailP = vec_xxpermdi(v2dC, v2dC, 0x02);
-
-    /* Add Lane 1 to Lane 0 (and viceversa) using Kahan's method */
-    v2dY = vec_sub(v2dRelS, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-    v2dSum = v2dTSum;
-
-    /* Compensate the result using Kahan's method with the swapped compensation value */
-    v2dY = vec_sub(vec_sub(v2dZeros, v2dFailP), v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-    v2dSum = v2dTSum;
-
-    /* Ensure that the result and the compensation values among the two lanes are identical */
-    v2dSum  = vec_splat(v2dSum, 0x00);
-    *v2dOutC = vec_splat(v2dC, 0x00);
-
-    return v2dSum;
-}
-
-
-/**
- * rbdIntegralColdStandbyV2dVsx
- *
- * Compute integrals for Cold Stand-by function with POWER8 VSX 128bit
- *
- * Input:
- *      struct rbdColdStandbyData *data
- *      unsigned int time
- *
- * Output:
- *      None
- *
- * Description:
- *  This function computes two integrals for a Cold Stand-by RBD step
- *  exploiting POWER8 VSX 128bit.
- *  It is responsible to compute:
- *  - $\int_0^t{f_{pri}(\tau) R_{swi}(\tau) R_{sec}(t-\tau) d\tau}$
- *  - $\int_0^{t+1}{f_{pri}(\tau) R_{swi}(\tau) R_{sec}(t+1-\tau) d\tau}$
- *  where f_{pri} is the failure density of the primary component, R_{swi} is the
- *  reliability of the switch component and R_{sec} is the reliability of
- *  the stand-by component.
- *  To minimize the numerical error, this function uses the Kahan's method.
- *
- * Parameters:
- *      data: Cold Stand-by RBD data structure
- *      time: current time instant over which Cold Stand-by RBD shall be computed
- *
- * Return (double64x2):
- *  The result of the two integrals for Cold Stand-by computation
- */
-HIDDEN FUNCTION_TARGET("vsx") double64x2 rbdIntegralColdStandbyV2dVsx(struct rbdColdStandbyData *data, unsigned int time)
-{
-    double64x2 v2dSum;
-    double64x2 v2dC;
-    double64x2 v2dY;
-    double64x2 v2dTSum;
-    double64x2 v2dFailP;
-    double64x2 v2dTmp;
-    double64x2 v2dRelS;
-    unsigned int idx;
-    unsigned int startRevIdxT;
-    unsigned int startRevIdxT1;
-
-    /* Manage the case when the first integral is computed over the empty time domain */
-    if (time == 0) {
-        return vec_insert(vec_extract(rbdIntegralColdStandbyV1dVsx(data, 1), 0), v2dZeros, 1);
-    }
-
-    v2dSum = v2dZeros;
-    v2dC = v2dZeros;
-
-    /* Compute the first index to be used over the reversed stand-by reliability */
-    startRevIdxT = data->numTimes - 1 - time;
-    startRevIdxT1 = startRevIdxT - (V2D - 1);
-
-    /* For each internal time instant... */
-    for (idx = 1; idx < time; ++idx) {
-        v2dFailP = vec_splats(data->primaryFailureDensity[idx]);
-        v2dTmp = vec_splats(data->switchReliability[idx]);
-        v2dRelS = vectorLoad(&data->standbyReliabilityRev[startRevIdxT1 + idx]);
-        v2dRelS = vec_xxpermdi(v2dRelS, v2dRelS, 2);
-        /**
-         * Compute $R_{swi}(\tau) \cdot f_{pri}(\tau) \cdot R_{sec}(t-\tau)$
-         * The weight is 1.0 (trapezoidal rule for internal time instants)
-         * One product is implicit with FMA operation
-         */
-        v2dTmp = vec_mul(v2dFailP, v2dTmp);
-
-        /* Add the current product to the result using the Kahan's method */
-        v2dY = vec_msub(v2dTmp, v2dRelS, v2dC);
-        v2dTSum = vec_add(v2dSum, v2dY);
-        v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-        v2dSum = v2dTSum;
-    }
-
-    /**
-     * First step - Compute $f_{pri}(0) \cdot R_{swi}(0) \cdot R_{sec}(currIdx)$
-     * The weight is 0.5 (trapezoidal rule for external left instant)
-     * One product is implicit with FMA operation
-     */
-    v2dFailP = vec_splats(data->primaryFailureDensity[0]);
-    v2dTmp = vec_splats(data->switchReliability[0]);
-    v2dRelS = vectorLoad(&data->standbyReliabilityRev[startRevIdxT1]);
-    v2dFailP = vec_mul(v2dFailP, v2dHalfs);
-    v2dRelS = vec_xxpermdi(v2dRelS, v2dRelS, 2);
-    v2dTmp = vec_mul(v2dFailP, v2dTmp);
-
-    /* Add the current product to the result using the Kahan's method */
-    v2dY = vec_msub(v2dTmp, v2dRelS, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-    v2dSum = v2dTSum;
-
-    /**
-     * Second step - Compute missing internal nodes in interval [time, currIdx)
-     * The weight is 1.0 (trapezoidal rule for internal time instants)
-     * - Lane 0 does not have missing nodes
-     * - Lane 1 has a single missing node for \tau=time
-     * One product is implicit with FMA operation
-     */
-    v2dFailP = vec_insert(data->primaryFailureDensity[idx], v2dZeros, 1);
-    v2dTmp = vec_insert(data->switchReliability[idx], v2dZeros, 1);
-    v2dRelS = vec_insert(data->standbyReliabilityRev[data->numTimes - 2], v2dZeros, 1);
-    v2dTmp = vec_mul(v2dFailP, v2dTmp);
-
-    /* Add the current product to the result using the Kahan's method */
-    v2dY = vec_msub(v2dTmp, v2dRelS, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-    v2dSum = v2dTSum;
-
-    /**
-     * Third step - Compute $f_{pri}(currIdx) \cdot R_{swi}(currIdx) \cdot R_{sec}(0)$
-     * The weight is 0.5 (trapezoidal rule for external right instant)
-     * One product is implicit with FMA operation
-     */
-    v2dFailP = vectorLoad(&data->primaryFailureDensity[time]);
-    v2dTmp = vectorLoad(&data->switchReliability[time]);
-    v2dFailP = vec_mul(v2dFailP, v2dHalfs);
-    v2dRelS = vec_splats(data->standbyReliabilityRev[data->numTimes - 1]);
-    v2dTmp = vec_mul(v2dFailP, v2dTmp);
-
-    /* Add the current products to the result using the SIMD Kahan's method */
-    v2dY = vec_msub(v2dTmp, v2dRelS, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-
-    /* Apply Kahan compensation to clean the accumulated sums */
-    v2dSum = vec_sub(v2dTSum, v2dC);
-
-    /* Multiply the partial result with the delta time */
-    v2dTSum = vec_splats(data->deltaT);
-    v2dSum = vec_mul(v2dSum, v2dTSum);
-
-    return v2dSum;
-}
-
-/**
- * rbdIntegralColdStandbyV1dVsx
- *
- * Compute integral for Cold Stand-by function with POWER8 VSX 128bit
- *
- * Input:
- *      struct rbdColdStandbyData *data
- *      unsigned int time
- *
- * Output:
- *      None
- *
- * Description:
- *  This function computes the integral for a Cold Stand-by RBD step
- *  exploiting POWER8 VSX 128bit.
- *  It is responsible to compute $\int_0^t{f_{pri}(\tau) R_{swi}(\tau) R_{sec}(t-\tau) d\tau}$,
- *  where f_{pri} is the failure density of the primary component, R_{swi} is the
- *  reliability of the switch component and R_{sec} is the reliability of
- *  the stand-by component.
- *  To minimize the numerical error, this function uses the Kahan's method.
- *
- * Parameters:
- *      data: Cold Stand-by RBD data structure
- *      time: current time instant over which Cold Stand-by RBD shall be computed
- *
- * Return (double64x2):
- *  The result of the integral for Cold Stand-by computation
- */
-HIDDEN FUNCTION_TARGET("vsx") double64x2 rbdIntegralColdStandbyV1dVsx(struct rbdColdStandbyData *data, unsigned int time)
-{
-    double64x2 v2dSum;
-    double64x2 v2dC;
-    double64x2 v2dY;
-    double64x2 v2dTSum;
-    double64x2 v2dFailP;
-    double64x2 v2dTmp;
-    double64x2 v2dRelS;
-    unsigned int idx;
-    unsigned int startRevIdx;
-
-    /* The integral is null (0.0) if the time domain is empty */
-    if (time == 0) {
-        return v2dZeros;
-    }
-
-    /* Compute the first index to be used over the reversed stand-by reliability */
-    startRevIdx = data->numTimes - 1 - time;
-
-    v2dSum = v2dZeros;
-    v2dC = v2dZeros;
-
-    /* For each pair of internal time instants... */
-    idx = 1;
-    while ((idx + V2D) <= time) {
-        /* Load $f_{pri}(\tau)$ and $f_{pri}(\tau+1)$ */
-        v2dFailP = vectorLoad(&data->primaryFailureDensity[idx]);
-        /* Load $R_{swi}(\tau)$ and $R_{swi}(\tau+1)$ */
-        v2dTmp = vectorLoad(&data->switchReliability[idx]);
-        /* Load $R_{sec}(t-\tau)$ and $R_{sec}(t-\tau-1)$ */
-        v2dRelS = vectorLoad(&data->standbyReliabilityRev[startRevIdx + idx]);
-
-        /**
-         * Compute $R_{swi}(\tau) \cdot f_{pri}(\tau) \cdot R_{sec}(t-\tau)$ for two steps at once
-         * Weight is 1.0 (internal trapezoidal nodes)
-         * One product is implicit with FMA operation
-         */
-        v2dTmp = vec_mul(v2dFailP, v2dTmp);
-
-        /* Add the current products to the result using the SIMD Kahan's method */
-        v2dY = vec_msub(v2dTmp, v2dRelS, v2dC);
-        v2dTSum = vec_add(v2dSum, v2dY);
-        v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-        v2dSum = v2dTSum;
-
-        /* Increment index (tau) */
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    idx = idxStart;
+    while ((idx + V2D) <= idxEnd) {
+        /* Add constant offset to both time instants */
+        v2dVal = vectorLoad(&output[idx]);
+        v2dVal = vec_add(v2dVal, v2dOffset);
+        vectorStore(&output[idx], v2dVal);
         idx += V2D;
     }
 
-    /* Is 1 time instant remaining? (Tail handling, purely in vector) */
-    if (idx < time) {
-        /**
-         * Lane 0 gets the tail node f_{pri}(\tau) * R_{swi}(\tau) * R_{sec}(t-\tau)
-         * Lane 1 gets 0.0 so it doesn't alter its accumulator
-         */
-        v2dFailP = vec_insert(data->primaryFailureDensity[idx], v2dZeros, 0);
-        v2dTmp = vec_insert(data->switchReliability[idx], v2dZeros, 0);
-        v2dRelS = vec_insert(data->standbyReliabilityRev[startRevIdx + idx], v2dZeros, 0);
-
-        /**
-         * Compute $R_{swi}(\tau) \cdot f_{pri}(\tau) \cdot R_{sec}(t-\tau)$ for tail node
-         * Weight is 1.0 (internal trapezoidal nodes)
-         * One product is implicit with FMA operation
-         */
-        v2dTmp = vec_mul(v2dFailP, v2dTmp);
-
-        /* Add the current products to the result using the SIMD Kahan's method */
-        v2dY = vec_msub(v2dTmp, v2dRelS, v2dC);
-        v2dTSum = vec_add(v2dSum, v2dY);
-        v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-        v2dSum = v2dTSum;
+    /* Is 1 time instant remaining? */
+    if (idx < idxEnd) {
+        /* Add constant offset to remaining time instant */
+        v2dVal = vec_add(vec_insert(output[idx], v2dZeros, 0), v2dOffset);
+        output[idx] = vec_extract(v2dVal, 0);
     }
 
-    /**
-     * Compute external time instants (Left and Right) at once
-     * Lane 0: 0.5 * R_{swi}(0) * f_{pri}(0) * R_{sec}(t)
-     * Lane 1: 0.5 * R_{swi}(t) * f_{pri}(t) * R_{sec}(0)
-     * One product is implicit with FMA operation
-     */
-    v2dFailP = vec_insert(0.5 * data->primaryFailureDensity[0],
-                          vec_splats(0.5 * data->primaryFailureDensity[time]), 0);
-    v2dTmp = vec_insert(data->switchReliability[0],
-                        vec_splats(data->switchReliability[time]), 0);
-    v2dRelS = vec_insert(data->standbyReliabilityRev[startRevIdx],
-                         vec_splats(data->standbyReliabilityRev[startRevIdx + time]), 0);
-    v2dTmp = vec_mul(v2dFailP, v2dTmp);
-
-    /* Add the current products to the result using the SIMD Kahan's method */
-    v2dY = vec_msub(v2dTmp, v2dRelS, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-
-    /* Apply Kahan compensation to clean the accumulated sums */
-    v2dSum = vec_sub(v2dTSum, v2dC);
-
-    /* Horizontal reduction: Add Lane 1 to Lane 0 (and viceversa to broadcast the result) */
-    v2dTSum = vec_xxpermdi(v2dSum, v2dSum, 2);
-    v2dSum = vec_add(v2dSum, v2dTSum);
-
-    /* Force Lane 1 to be 0.0 using vec_insert */
-    v2dSum = vec_insert(0.0, v2dSum, 1);
-
-    /**
-     * Multiply the final vector result with the delta time.
-     * Since Lane 1, is 0.0, 0.0 * deltaT remains strictly 0.0
-     */
-    v2dTSum = vec_splats(data->deltaT);
-    v2dSum = vec_mul(v2dSum, v2dTSum);
-
-    return v2dSum;
+    return 0;
 }
 
 /**
- * rbdIntegralHotStandbyV2dVsx
+ * rbdIntegralFftV2dVsx
  *
- * Compute integrals for Hot Stand-by function with POWER8 VSX 128bit
+ * Compute trapezoidal integral through FFT convolution with POWER8 VSX 128bit
  *
  * Input:
- *      struct rbdHotStandbyData *data
+ *      const struct rbdIntegralData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral over the full time range
+ *  [0, data->config->numTimes) through FFT convolution exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      data: RBD integral batch data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, -1 otherwise
+ */
+HIDDEN FUNCTION_TARGET("vsx") int rbdIntegralFftV2dVsx(const struct rbdIntegralData *data)
+{
+    unsigned int numTimes;
+    unsigned int numSamples;
+    unsigned int ii;
+    unsigned int log2NumSamples;
+    unsigned char isRev;
+    struct rbdComplexCurve buf;
+    struct rbdComplexCurve tw;
+    const double *f;
+    const double *g;
+    double *out;
+    double64x2 v2dValF;
+    double64x2 v2dValG;
+    double64x2 v2dSumF;
+    double64x2 v2dSumG;
+    double64x2 v2dScaleF;
+    double64x2 v2dScaleG;
+    double64x2 v2dInvScaleF;
+    double64x2 v2dInvScaleG;
+    double64x2 v2dRe;
+    double64x2 v2dIm;
+    double64x2 v2dNegTol;
+    double64x2 v2dOutScale;
+    uint64x2 v2uAnyBad;
+
+    buf.re = NULL;
+    buf.im = NULL;
+    tw.re = NULL;
+    tw.im = NULL;
+
+    /* Retrieve parameters from RBD Integral Data */
+    numTimes = data->config->numTimes;
+    f = (data->config->numForward > 0U) ? data->config->forwardFactors[0U] : NULL;
+    g = data->config->convolvedFactors[0U];
+    out = data->output;
+
+    /* Check validity of time instants */
+    if ((numTimes == 0U) || (numTimes > (1U << 30U))) {
+        return -1;
+    }
+    /* Early return for a single time instant */
+    if (numTimes == 1U) {
+        out[0U] = 0.0;
+        return 0;
+    }
+
+    /* Compute the size of complex curves for FFT */
+    numSamples = nextPow2((numTimes << 1U) - 1U);
+    if ((numSamples == 0U) || ((size_t)numSamples > (SIZE_MAX / sizeof(double)))) {
+        return -1;
+    }
+    log2NumSamples = log2_u32(numSamples);
+    buf.len = numSamples;
+    tw.len = numSamples;
+
+    /* Pass 1 (read-only): compute L2 norms of F and G using both endpoints + interior [1 .. numTimes - 1) */
+    isRev = !!(data->config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
+    if (isRev != 0U) {
+        v2dValG = (double64x2){0.5 * g[numTimes - 1U], g[0U]};
+    }
+    else {
+        v2dValG = (double64x2){0.5 * g[0U], g[numTimes - 1U]};
+    }
+    v2dSumG = vec_mul(v2dValG, v2dValG);
+
+    if (f != NULL) {
+        v2dValF = (double64x2){0.5 * f[0U], f[numTimes - 1U]};
+        v2dSumF = vec_mul(v2dValF, v2dValF);
+        for (ii = 1U; (ii + V2D) <= (numTimes - 1U); ii += V2D) {
+            v2dValF = vectorLoad(&f[ii]);
+            v2dValG = vectorLoad(&g[ii]);
+            v2dSumF = vec_madd(v2dValF, v2dValF, v2dSumF);
+            v2dSumG = vec_madd(v2dValG, v2dValG, v2dSumG);
+        }
+        if (ii < (numTimes - 1U)) {
+            v2dValF = vec_insert(f[ii], v2dZeros, 0);
+            v2dValG = vec_insert(g[ii], v2dZeros, 0);
+            v2dSumF = vec_madd(v2dValF, v2dValF, v2dSumF);
+            v2dSumG = vec_madd(v2dValG, v2dValG, v2dSumG);
+        }
+        v2dSumF = vec_add(v2dSumF, vec_xxpermdi(v2dSumF, v2dSumF, 0x02));
+    }
+    else {
+        v2dSumF = vec_splats(0.25 + (double)(numTimes - 1U));
+        for (ii = 1U; (ii + V2D) <= (numTimes - 1U); ii += V2D) {
+            v2dValG = vectorLoad(&g[ii]);
+            v2dSumG = vec_madd(v2dValG, v2dValG, v2dSumG);
+        }
+        if (ii < (numTimes - 1U)) {
+            v2dValG = vec_insert(g[ii], v2dZeros, 0);
+            v2dSumG = vec_madd(v2dValG, v2dValG, v2dSumG);
+        }
+    }
+    v2dSumG = vec_add(v2dSumG, vec_xxpermdi(v2dSumG, v2dSumG, 0x02));
+
+    /* Trivial zero-factor exit: skips buffer allocation, twiddles, and both FFTs */
+    if ((vec_extract(v2dSumF, 0) == 0.0) || (vec_extract(v2dSumG, 0) == 0.0)) {
+        RBD_MEMSET(out, 0, (size_t)numTimes * sizeof(double));
+        return 0;
+    }
+
+    /* Allocate memory for the complex curve and zero-pad causal tail [numTimes .. numSamples) */
+    buf.re = (double *)malloc((size_t)numSamples * sizeof(double));
+    buf.im = (double *)malloc((size_t)numSamples * sizeof(double));
+    if ((buf.re == NULL) || (buf.im == NULL)) {
+        free(buf.re);
+        free(buf.im);
+        return -1;
+    }
+    RBD_MEMSET(&buf.re[numTimes], 0, (size_t)(numSamples - numTimes) * sizeof(double));
+    RBD_MEMSET(&buf.im[numTimes], 0, (size_t)(numSamples - numTimes) * sizeof(double));
+
+    /* Pass 2: single write to buf with L2-balanced scaling and optional reverse of G */
+    v2dScaleF = vec_sqrt(v2dSumF);
+    v2dScaleG = vec_sqrt(v2dSumG);
+    v2dInvScaleF = vec_div(v2dOnes, v2dScaleF);
+    v2dInvScaleG = vec_div(v2dOnes, v2dScaleG);
+    if (isRev != 0U) {
+        if (f != NULL) {
+            buf.re[0U] = 0.5 * f[0U] * vec_extract(v2dInvScaleF, 0);
+            buf.im[0U] = 0.5 * g[numTimes - 1U] * vec_extract(v2dInvScaleG, 0);
+            for (ii = 1U; (ii + V2D) <= numTimes; ii += V2D) {
+                v2dValG = vectorLoad(&g[numTimes - 2U - ii]);
+                v2dValG = vec_xxpermdi(v2dValG, v2dValG, 0x02);
+                vectorStore(&buf.re[ii], vec_mul(vectorLoad(&f[ii]), v2dInvScaleF));
+                vectorStore(&buf.im[ii], vec_mul(v2dValG, v2dInvScaleG));
+            }
+            if (ii < numTimes) {
+                buf.re[ii] = f[ii] * vec_extract(v2dInvScaleF, 0);
+                buf.im[ii] = g[numTimes - 1U - ii] * vec_extract(v2dInvScaleG, 0);
+            }
+        }
+        else {
+            buf.re[0U] = 0.5 * vec_extract(v2dInvScaleF, 0);
+            buf.im[0U] = 0.5 * g[numTimes - 1U] * vec_extract(v2dInvScaleG, 0);
+            for (ii = 1U; (ii + V2D) <= numTimes; ii += V2D) {
+                v2dValG = vectorLoad(&g[numTimes - 2U - ii]);
+                v2dValG = vec_xxpermdi(v2dValG, v2dValG, 0x02);
+                vectorStore(&buf.re[ii], v2dInvScaleF);
+                vectorStore(&buf.im[ii], vec_mul(v2dValG, v2dInvScaleG));
+            }
+            if (ii < numTimes) {
+                buf.re[ii] = vec_extract(v2dInvScaleF, 0);
+                buf.im[ii] = g[numTimes - 1U - ii] * vec_extract(v2dInvScaleG, 0);
+            }
+        }
+    }
+    else {
+        if (f != NULL) {
+            buf.re[0U] = 0.5 * f[0U] * vec_extract(v2dInvScaleF, 0);
+            buf.im[0U] = 0.5 * g[0U] * vec_extract(v2dInvScaleG, 0);
+            for (ii = 1U; (ii + V2D) <= numTimes; ii += V2D) {
+                vectorStore(&buf.re[ii], vec_mul(vectorLoad(&f[ii]), v2dInvScaleF));
+                vectorStore(&buf.im[ii], vec_mul(vectorLoad(&g[ii]), v2dInvScaleG));
+            }
+            if (ii < numTimes) {
+                buf.re[ii] = f[ii] * vec_extract(v2dInvScaleF, 0);
+                buf.im[ii] = g[ii] * vec_extract(v2dInvScaleG, 0);
+            }
+        }
+        else {
+            buf.re[0U] = 0.5 * vec_extract(v2dInvScaleF, 0);
+            buf.im[0U] = 0.5 * g[0U] * vec_extract(v2dInvScaleG, 0);
+            for (ii = 1U; (ii + V2D) <= numTimes; ii += V2D) {
+                vectorStore(&buf.re[ii], v2dInvScaleF);
+                vectorStore(&buf.im[ii], vec_mul(vectorLoad(&g[ii]), v2dInvScaleG));
+            }
+            if (ii < numTimes) {
+                buf.re[ii] = vec_extract(v2dInvScaleF, 0);
+                buf.im[ii] = g[ii] * vec_extract(v2dInvScaleG, 0);
+            }
+        }
+    }
+
+    /* Build forward twiddle factors LUT */
+    tw.re = (double *)malloc((size_t)numSamples * sizeof(double));
+    tw.im = (double *)malloc((size_t)numSamples * sizeof(double));
+    if ((tw.re == NULL) || (tw.im == NULL)) {
+        free(buf.re);
+        free(buf.im);
+        free(tw.re);
+        free(tw.im);
+        return -1;
+    }
+    if (rbdFftTwiddles(numSamples, &tw) != 0) {
+        free(buf.re);
+        free(buf.im);
+        free(tw.re);
+        free(tw.im);
+        return -1;
+    }
+
+    /* Forward in-place FFT: $Z = FFT(\tilde{F} / s_f + i \cdot \tilde{G} / s_g)$ */
+    if (rbdFft(&buf, &buf, &tw, 0U) != 0) {
+        free(buf.re);
+        free(buf.im);
+        free(tw.re);
+        free(tw.im);
+        return -1;
+    }
+
+    /* Pointwise square: $Z^2$ (numSamples >= 4 is always a multiple of V2D) */
+    for (ii = 0U; ii < numSamples; ii += V2D) {
+        v2dRe = vectorLoad(&buf.re[ii]);
+        v2dIm = vectorLoad(&buf.im[ii]);
+        vectorStore(&buf.re[ii], vec_msub(v2dRe, v2dRe, vec_mul(v2dIm, v2dIm)));
+        vectorStore(&buf.im[ii], vec_mul(v2dTwos, vec_mul(v2dRe, v2dIm)));
+    }
+
+    /* Inverse in-place FFT. Imaginary part holds $2 \cdot (\tilde{F} \ast \tilde{G})$ */
+    if (rbdFft(&buf, &buf, &tw, 1U) != 0) {
+        free(buf.re);
+        free(buf.im);
+        free(tw.re);
+        free(tw.im);
+        return -1;
+    }
+
+    /* Validate in normalized domain before writing out */
+    v2dNegTol = vec_splats(-128.0 * DBL_EPSILON * (double)log2NumSamples);
+    v2uAnyBad = (uint64x2){0ULL, 0ULL};
+    for (ii = 1U; (ii + V2D) <= numTimes; ii += V2D) {
+        v2uAnyBad = vec_or(v2uAnyBad, (uint64x2)vec_cmplt(vectorLoad(&buf.im[ii]), v2dNegTol));
+    }
+    if (ii < numTimes) {
+        v2uAnyBad = vec_or(v2uAnyBad, (uint64x2)vec_cmplt(vec_insert(buf.im[ii], v2dZeros, 0), v2dNegTol));
+    }
+    if ((vec_extract(v2uAnyBad, 0) | vec_extract(v2uAnyBad, 1)) != 0ULL) {
+        free(buf.re);
+        free(buf.im);
+        free(tw.re);
+        free(tw.im);
+        return -1;
+    }
+
+    /* Extract causal linear convolution with trapezoidal scaling */
+    v2dOutScale = vec_mul(vec_splats(0.5 * data->config->deltaT), vec_mul(v2dScaleF, v2dScaleG));
+    out[0U] = 0.0;
+    for (ii = 1U; (ii + V2D) <= numTimes; ii += V2D) {
+        vectorStore(&out[ii], vec_max(vec_mul(v2dOutScale, vectorLoad(&buf.im[ii])), v2dZeros));
+    }
+    if (ii < numTimes) {
+        out[ii] = vec_extract(vec_max(vec_mul(v2dOutScale, vec_insert(buf.im[ii], v2dZeros, 0)), v2dZeros), 0);
+    }
+
+    free(buf.re);
+    free(buf.im);
+    free(tw.re);
+    free(tw.im);
+    return 0;
+}
+
+
+/**
+ * rbdIntegralReduceForwardV2dVsx
+ *
+ * Pre-multiply M forward factors into a single array in O(T * M) with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const double * const *factors
+ *      unsigned int numFactors
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function pre-multiplies M forward factor curves into a single output array
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      factors: array of M pointers to forward curves
+ *      numFactors: number of forward curves (M)
+ *      numTimes: total number of time instants (T)
+ *      output: output buffer of size numTimes
+ *
+ * Return (int):
+ *  0 in case of success, -1 otherwise
+ */
+static FUNCTION_TARGET("vsx") int rbdIntegralReduceForwardV2dVsx(
+        const double * const *factors,
+        unsigned int numFactors,
+        unsigned int numTimes,
+        double *output)
+{
+    unsigned int idx;
+    unsigned int ii;
+    double64x2 v2dProd;
+
+    /* Early exit if a single forward factor is provided */
+    if (numFactors == 1U) {
+        RBD_MEMCPY(output, factors[0], sizeof(double) * numTimes);
+        return 0;
+    }
+
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    idx = 0U;
+    while ((idx + V2D) <= numTimes) {
+        /* Compute the product of all forward factors */
+        v2dProd = vectorLoad(&factors[0][idx]);
+        for (ii = 1U; ii < numFactors; ++ii) {
+            v2dProd = vec_mul(v2dProd, vectorLoad(&factors[ii][idx]));
+        }
+        vectorStore(&output[idx], v2dProd);
+        idx += V2D;
+    }
+
+    /* Is 1 time instant remaining? */
+    if (idx < numTimes) {
+        /* Compute the product of all forward factors */
+        v2dProd = vec_insert(factors[0][idx], v2dZeros, 0);
+        for (ii = 1U; ii < numFactors; ++ii) {
+            v2dProd = vec_mul(v2dProd, vec_insert(factors[ii][idx], v2dZeros, 0));
+        }
+        output[idx] = vec_extract(v2dProd, 0);
+    }
+
+    return 0;
+}
+
+/**
+ * rbdIntegralPrepareReversedV2dVsx
+ *
+ * Pre-multiply K convolved factors and optionally flip them into reversed order
+ * with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const double * const *factors
+ *      unsigned int numFactors
+ *      unsigned int numTimes
+ *      unsigned char alreadyReversed
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function pre-multiplies K convolved factor curves into a single reversed output array
+ *  exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      factors: array of K pointers to convolved curves
+ *      numFactors: number of convolved curves (K)
+ *      numTimes: total number of time instants (T)
+ *      alreadyReversed: non-zero if input factors are already in reversed order
+ *      output: output buffer of size numTimes
+ *
+ * Return (int):
+ *  0 in case of success, -1 otherwise
+ */
+static FUNCTION_TARGET("vsx") int rbdIntegralPrepareReversedV2dVsx(
+        const double * const *factors,
+        unsigned int numFactors,
+        unsigned int numTimes,
+        unsigned char alreadyReversed,
+        double *output)
+{
+    unsigned int idx;
+    unsigned int ii;
+    double64x2 v2dProd;
+
+    /* If already reversed, reuse forward reduction directly */
+    if (alreadyReversed != 0U) {
+        return rbdIntegralReduceForwardV2dVsx(factors, numFactors, numTimes, output);
+    }
+
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    idx = 0U;
+    while ((idx + V2D) <= numTimes) {
+        /* Compute the product of all convolved factors and reverse the array */
+        v2dProd = vectorLoad(&factors[0][idx]);
+        for (ii = 1U; ii < numFactors; ++ii) {
+            v2dProd = vec_mul(v2dProd, vectorLoad(&factors[ii][idx]));
+        }
+        v2dProd = vec_xxpermdi(v2dProd, v2dProd, 0x02);
+        vectorStore(&output[numTimes - V2D - idx], v2dProd);
+        idx += V2D;
+    }
+
+    /* Is 1 time instant remaining? */
+    if (idx < numTimes) {
+        /* Compute the product of all convolved factors and reverse the array */
+        v2dProd = vec_insert(factors[0][idx], v2dZeros, 0);
+        for (ii = 1U; ii < numFactors; ++ii) {
+            v2dProd = vec_mul(v2dProd, vec_insert(factors[ii][idx], v2dZeros, 0));
+        }
+        output[numTimes - 1U - idx] = vec_extract(v2dProd, 0);
+    }
+
+    return 0;
+}
+
+/**
+ * rbdIntegralStepV2dVsx
+ *
+ * Compute trapezoidal integral at two consecutive time instants with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
  *      unsigned int time
  *
  * Output:
  *      None
  *
  * Description:
- *  This function computes two integrals for a Hot Stand-by RBD step
- *  exploiting POWER8 VSX 128bit.
- *  It is responsible to compute:
- *  - $\int_0^t{f_{pri}(\tau) R_{swi}(\tau) d\tau}$
- *  - $\int_0^{t+1}{f_{pri}(\tau) R_{swi}(\tau) d\tau}$
- *  where f_{pri} is the failure density of the primary component and R_{swi} is the
- *  reliability of the switch component.
- *  To minimize the numerical error, this function uses the Kahan's method.
+ *  This function computes two trapezoidal integrals:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot \prod_{j=0}^{K-1}{h_j(t-\tau)} d\tau}
+ *  - I(t+1) = \int_0^{t+1}{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot \prod_{j=0}^{K-1}{h_j(t+1-\tau)} d\tau}
+ *  using internal Kahan compensated summation exploiting POWER8 VSX 128bit
  *
  * Parameters:
- *      data: Hot Stand-by RBD data structure
- *      time: current time instant over which Hot Stand-by RBD shall be computed
+ *      config: RBD integral configuration
+ *      time: current time instant
  *
  * Return (double64x2):
- *  The result of the two integrals for Hot Stand-by computation
+ *  Computed integral values
  */
-HIDDEN FUNCTION_TARGET("vsx") double64x2 rbdIntegralHotStandbyV2dVsx(struct rbdHotStandbyData *data, unsigned int time)
+static FUNCTION_TARGET("vsx") double64x2 rbdIntegralStepV2dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
 {
-    double64x2 v2dSum;
-    double64x2 v2dC;
-    double64x2 v2dY;
-    double64x2 v2dTSum;
-    double64x2 v2dTmp;
-    double64x2 v2dFailP;
+    struct rbdIntegralKahanAccV2dVsx acc;
+    unsigned int tau;
+    unsigned int base;
+    unsigned int ii;
+    const double *fwd;
+    const double *conv;
+    double64x2 v2dFwd;
+    double64x2 v2dConv;
+    double64x2 v2dBlk;
+    double64x2 v2dRes;
 
-    /* Manage the case when the first integral is computed over the empty time domain */
-    if (time == 0) {
-        return vec_insert(vec_extract(rbdIntegralHotStandbyV1dVsx(data, 1), 0), v2dZeros, 1);
+    /* Initialize the Kahan summation accumulator */
+    rbdIntegralKahanInitV2dVsx(&acc);
+
+    /**
+     * Is the number of forward factors equal to 1, and is the number of convolved factors
+     * equal to 1 with the sole factor already reversed?
+     */
+    if ((config->numForward == 1U) && (config->numConvolved == 1U) &&
+        ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) != 0U)) {
+        /* Retrieve forward and convolved factor */
+        fwd = config->forwardFactors[0];
+        conv = config->convolvedFactors[0];
+        /* Compute base index */
+        base = config->numTimes - V2D - time;
+
+        /* Perform Blocked Kahan accumulation */
+        tau = 1U;
+        /* For each internal time instant inside a full Kahan Block... */
+        while ((tau + RBD_INTEGRAL_KAHAN_BLOCK) <= time) {
+            /* Initialize Blocked Kahan value */
+            v2dBlk = v2dZeros;
+            /* For each time instant inside the current Kahan Block... */
+            for (ii = 0U; ii < RBD_INTEGRAL_KAHAN_BLOCK; ++ii) {
+                /* Retrieve the forward and convolved factors */
+                v2dFwd = vec_splats(fwd[tau + ii]);
+                v2dConv = vectorLoad(&conv[base + tau + ii]);
+                /* Accumulate the product of forward and convolved factors */
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            /* Add the block accumulation to the Blocked Kahan accumulator, with weight 1 (internal node) */
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+            tau += RBD_INTEGRAL_KAHAN_BLOCK;
+        }
+        /* Are there internal time instants remaining? */
+        if (tau < time) {
+            /* Initialize Blocked Kahan value */
+            v2dBlk = v2dZeros;
+            /* For each remaining time instant inside the current Kahan Block... */
+            for (; tau < time; ++tau) {
+                /* Retrieve the forward and convolved factors */
+                v2dFwd = vec_splats(fwd[tau]);
+                v2dConv = vectorLoad(&conv[base + tau]);
+                /* Accumulate the product of forward and convolved factors */
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            /* Add the block accumulation to the Blocked Kahan accumulator, with weight 1 (internal node) */
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+        }
+
+        /* Left boundary node: tau = 0, weight is 0.5 for both lanes */
+        /* Retrieve the forward and convolved factors */
+        v2dFwd = vec_splats(fwd[0]);
+        v2dConv = vectorLoad(&conv[base]);
+        /* Compute the product of forward and convolved factors for the left-most bound */
+        v2dBlk = vec_mul(v2dFwd, v2dConv);
+
+        /* Right boundary node: tau = time, weight is 0.5 for both lanes */
+        /* Retrieve the forward and convolved factors */
+        v2dFwd = vectorLoad(&fwd[time]);
+        v2dConv = vec_splats(conv[base + time + 1U]);
+        v2dFwd = vec_xxpermdi(v2dFwd, v2dFwd, 0x02);
+        /* Accumulate the product of forward and convolved factors for the right-most bound */
+        v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+
+        /* Multiply the block accumulation for 0.5 (external nodes) */
+        v2dBlk = vec_mul(v2dBlk, v2dHalfs);
+
+        /* Extra internal node for Lane 0 (I(t + 1)) at tau = t: F(t) * G(1), weight 1.0 */
+        /* Retrieve the forward and convolved factors */
+        v2dFwd = vec_insert(fwd[time], v2dZeros, 0);
+        v2dConv = vec_insert(conv[base + time], v2dZeros, 0);
+        /* Accumulate the product of forward and convolved factors for the internal node */
+        v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+
+        /* Add the block accumulation to the Blocked Kahan accumulator */
+        rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+    }
+    else {
+        /* For each common internal time instant \tau... */
+        for (tau = 1U; tau < time; ++tau) {
+            /* Compute [\prod_{i=0}^{M-1}{f_i(\tau)}, \prod_{i=0}^{M-1}{f_i(\tau)}] */
+            v2dFwd = rbdIntegralEvalForwardBroadcastV2dVsx(config, tau);
+            /* Compute [\prod_{j=0}^{K-1}{h_j(t+1-\tau)}, \prod_{j=0}^{K-1}{h_j(t-\tau)}] */
+            v2dConv = rbdIntegralEvalConvolvedPairV2dVsx(config, time, tau);
+            /* Accumulate the product of products using Kahan summation */
+            rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+        }
+
+        /* Left boundary node: tau = 0, weight is 0.5 for both lanes */
+        /* Compute [0.5 \cdot \prod_{i=0}^{M-1}{f_i(0)}, 0.5 \cdot \prod_{i=0}^{M-1}{f_i(0)}] */
+        v2dFwd = vec_mul(rbdIntegralEvalForwardBroadcastV2dVsx(config, 0U), v2dHalfs);
+        /* Compute [\prod_{j=0}^{K-1}{h_j(t+1)}, \prod_{j=0}^{K-1}{h_j(t)}] */
+        v2dConv = rbdIntegralEvalConvolvedPairV2dVsx(config, time, 0U);
+        /* Accumulate the product of products using Kahan summation */
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+
+        /* Extra internal node for Lane 0 (I(t + 1)) at tau = t: F(t) * G(1), weight 1.0 */
+        /* Compute [\prod_{i=0}^{M-1}{f_i(t)}, 0] */
+        v2dFwd = rbdIntegralEvalForwardV1dVsx(config, time);
+        /* Compute [\prod_{j=0}^{K-1}{h_j(1)}, 0] */
+        v2dConv = rbdIntegralEvalConvolvedV1dVsx(config, time + 1U, time);
+        /* Accumulate the product of products using Kahan summation */
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+
+        /* Right boundary node: Lane 0 = 0.5 * F(t + 1) * G(0), Lane 1 = 0.5 * F(t) * G(0) */
+        /* Compute [\prod_{i=0}^{M-1}{f_i(t+1)}, \prod_{i=0}^{M-1}{f_i(t)}] */
+        v2dFwd = rbdIntegralEvalForwardV2dVsx(config, time);
+        v2dFwd = vec_xxpermdi(v2dFwd, v2dFwd, 0x02);
+        /* Compute [0.5 \cdot \prod_{j=0}^{K-1}{h_j(0)}, 0.5 \cdot \prod_{j=0}^{K-1}{h_j(0)}] */
+        v2dConv = vec_mul(rbdIntegralEvalConvolvedBroadcastV2dVsx(config, time, time), v2dHalfs);
+        /* Accumulate the product of products using Kahan summation */
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
     }
 
-    /* Compute the common part of the integral for Hot Stand-by */
-    v2dSum = rbdIntegralHotStandbyCommonVsx(data, time, &v2dC);
-
-    /**
-     * First step - Compute missing internal nodes in interval [time, time + 1)
-     * The weight is 1.0 (trapezoidal rule for internal time instants)
-     * - Lane 0 does not have missing nodes
-     * - Lane 1 has a single missing node for \tau=time
-     * This product is implicit with FMA operation
-     */
-
-    v2dFailP = vec_insert(data->primaryFailureDensity[time], v2dZeros, 1);
-    v2dTmp = vec_insert(data->switchReliability[time], v2dZeros, 1);
-
-    /* Add the current product to the result using the Kahan's method */
-    v2dY = vec_msub(v2dFailP, v2dTmp, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-    v2dSum = v2dTSum;
-
-    /**
-     * Second step - Compute $f_{pri}(\tau) \cdot R_{swi}(\tau)$
-     * The weight is 0.5 (trapezoidal rule for external right instant)
-     * One product is implicit with FMA operation
-     */
-    v2dFailP = vectorLoad(&data->primaryFailureDensity[time]);
-    v2dTmp = vectorLoad(&data->switchReliability[time]);
-    v2dFailP = vec_mul(v2dFailP, v2dHalfs);
-
-    /* Add the current products to the result using the SIMD Kahan's method */
-    v2dY = vec_msub(v2dFailP, v2dTmp, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-
-    /* Apply Kahan compensation to clean the accumulated sums */
-    v2dSum = vec_sub(v2dTSum, v2dC);
-
-    /* Multiply the partial result with the delta time */
-    v2dTmp = vec_splats(data->deltaT);
-    v2dSum = vec_mul(v2dSum, v2dTmp);
-
-    return v2dSum;
+    /* Finalize, scale by deltaT, and swap lanes to return [I(t), I(t+1)] */
+    v2dRes = vec_mul(rbdIntegralKahanFinalizeV2dVsx(&acc), vec_splats(config->deltaT));
+    return vec_xxpermdi(v2dRes, v2dRes, 0x02);
 }
 
 /**
- * rbdIntegralHotStandbyV1dVsx
+ * rbdIntegralStepV1dVsx
  *
- * Compute integral for Hot Stand-by function with POWER8 VSX 128bit
+ * Compute trapezoidal integral at a time instant with POWER8 VSX 64bit
  *
  * Input:
- *      struct rbdHotStandbyData *data
+ *      const struct rbdIntegralConfig *config
  *      unsigned int time
  *
  * Output:
  *      None
  *
  * Description:
- *  This function computes the integral for a Hot Stand-by RBD step
- *  exploiting POWER8 VSX 128bit.
- *  It is responsible to compute $\int_0^t{f_{pri}(\tau) R_{swi}(\tau) d\tau}$,
- *  where f_{pri} is the failure density of the primary component and R_{swi} is the
- *  reliability of the switch component.
- *  To minimize the numerical error, this function uses the Kahan's method.
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot \prod_{j=0}^{K-1}{h_j(t-\tau)} d\tau}
+ *  using internal Kahan compensated summation exploiting POWER8 VSX 64bit
  *
  * Parameters:
- *      data: Hot Stand-by RBD data structure
- *      time: current time instant over which Hot Stand-by RBD shall be computed
+ *      config: RBD integral configuration
+ *      time: current time instant
  *
  * Return (double64x2):
- *  The result of the integral for Hot Stand-by computation in Lane 0
+ *  Computed integral value in Lane 0
  */
-HIDDEN FUNCTION_TARGET("vsx") double64x2 rbdIntegralHotStandbyV1dVsx(struct rbdHotStandbyData *data, unsigned int time)
+static FUNCTION_TARGET("vsx") double64x2 rbdIntegralStepV1dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
 {
-    double64x2 v2dSum;
-    double64x2 v2dC;
-    double64x2 v2dTSum;
-    double64x2 v2dY;
-    double64x2 v2dFailP;
-    double64x2 v2dTmp;
+    struct rbdIntegralKahanAccV2dVsx acc;
+    unsigned int tau;
+    unsigned int base;
+    unsigned int ii;
+    const double *fwd;
+    const double *conv;
+    double64x2 v2dFwd;
+    double64x2 v2dConv;
+    double64x2 v2dBlk;
 
-    /* The integral is null (0.0) if the time domain is empty */
-    if (time == 0) {
-        return v2dZeros;
+    /* Initialize the Kahan summation accumulator */
+    rbdIntegralKahanInitV2dVsx(&acc);
+
+    tau = 1U;
+
+    /**
+     * Is the number of forward factors equal to 1, and is the number of convolved factors
+     * equal to 1 with the sole factor already reversed?
+     */
+    if ((config->numForward == 1U) && (config->numConvolved == 1U) &&
+        ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) != 0U)) {
+        /* Retrieve forward and convolved factor */
+        fwd = config->forwardFactors[0];
+        conv = config->convolvedFactors[0];
+        /* Compute base index */
+        base = config->numTimes - time - 1U;
+
+        /* For each internal time instant inside a full Kahan Block... */
+        while ((tau + (RBD_INTEGRAL_KAHAN_BLOCK * V2D)) <= time) {
+            /* Initialize Blocked Kahan value */
+            v2dBlk = v2dZeros;
+            /* For each time instants inside the current Kahan Block (blocks of 2 time instants)... */
+            for (ii = 0U; ii < (RBD_INTEGRAL_KAHAN_BLOCK * V2D); ii += V2D) {
+                /* Retrieve the forward and convolved factors */
+                v2dFwd = vectorLoad(&fwd[tau + ii]);
+                v2dConv = vectorLoad(&conv[base + tau + ii]);
+                /* Accumulate the product of forward and convolved factors */
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            /* Add the block accumulation to the Blocked Kahan accumulator */
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+            tau += (RBD_INTEGRAL_KAHAN_BLOCK * V2D);
+        }
+
+        /* Is at least 1 time instant remaining? */
+        if (tau < time) {
+            /* Initialize Blocked Kahan value */
+            v2dBlk = v2dZeros;
+            /* For each time instants inside the current Kahan Block (blocks of 2 time instants)... */
+            while ((tau + V2D) <= time) {
+                /* Retrieve the forward and convolved factors */
+                v2dFwd = vectorLoad(&fwd[tau]);
+                v2dConv = vectorLoad(&conv[base + tau]);
+                /* Accumulate the product of forward and convolved factors */
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+                tau += V2D;
+            }
+            /* Is 1 time instant remaining? */
+            if (tau < time) {
+                /* Retrieve the forward and convolved factors */
+                v2dFwd = vec_insert(fwd[tau], v2dZeros, 0);
+                v2dConv = vec_insert(conv[base + tau], v2dZeros, 0);
+                /* Accumulate the product of forward and convolved factors */
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            /* Add the block accumulation to the Blocked Kahan accumulator */
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+        }
+
+        /* External boundary nodes: Lane 0 = 0.5 * F(0) * G(t), Lane 1 = 0.5 * F(t) * G(0) */
+        /* Retrieve [F(0), F(t)] */
+        v2dFwd = vec_insert(fwd[0], v2dZeros, 0);
+        v2dFwd = vec_mul(vec_insert(fwd[time], v2dFwd, 1), v2dHalfs);
+        /* Retrieve [G(t), G(0)] */
+        v2dConv = vec_insert(conv[base], v2dZeros, 0);
+        v2dConv = vec_insert(conv[base + time], v2dConv, 1);
+        /* Accumulate the product of products for the two boundary nodes using Kahan summation */
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+    }
+    else {
+        /* For each internal time instant to be processed (blocks of 2 time instants)... */
+        while ((tau + V2D) <= time) {
+            /* Compute [\prod_{i=0}^{M-1}{f_i(\tau)}, \prod_{i=0}^{M-1}{f_i(\tau+1)}] */
+            v2dFwd = rbdIntegralEvalForwardV2dVsx(config, tau);
+            /* Compute [\prod_{j=0}^{K-1}{h_j(t-\tau)}, \prod_{j=0}^{K-1}{h_j(t-\tau-1)}] */
+            v2dConv = rbdIntegralEvalConvolvedTauV2dVsx(config, time, tau);
+            /* Accumulate the product of products using Kahan summation */
+            rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+            tau += V2D;
+        }
+
+        /* Is 1 internal time instant remaining? */
+        if (tau < time) {
+            /* Compute [\prod_{i=0}^{M-1}{f_i(\tau)}, 0] */
+            v2dFwd = rbdIntegralEvalForwardV1dVsx(config, tau);
+            /* Compute [\prod_{j=0}^{K-1}{h_j(t-\tau)}, 0] */
+            v2dConv = rbdIntegralEvalConvolvedV1dVsx(config, time, tau);
+            /* Accumulate the product of products using Kahan summation */
+            rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+        }
+
+        /* External boundary nodes: Lane 0 = 0.5 * F(0) * G(t), Lane 1 = 0.5 * F(t) * G(0) */
+        /* Compute [0.5 \cdot \prod_{i=0}^{M-1}{f_i(0)}, 0.5 \cdot \prod_{i=0}^{M-1}{f_i(t)}] */
+        v2dFwd = vec_mul(vec_mergeh(rbdIntegralEvalForwardV1dVsx(config, 0U),
+                rbdIntegralEvalForwardV1dVsx(config, time)),
+                v2dHalfs);
+        /* Compute [\prod_{j=0}^{K-1}{h_j(t)}, \prod_{j=0}^{K-1}{h_j(0)}] */
+        v2dConv = vec_mergeh(rbdIntegralEvalConvolvedV1dVsx(config, time, 0U),
+                rbdIntegralEvalConvolvedV1dVsx(config, time, time));
+        /* Accumulate the product of products using Kahan summation */
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
     }
 
-    /* Compute the common part of the integral for Hot Stand-by */
-    v2dSum = rbdIntegralHotStandbyCommonVsx(data, time, &v2dC);
-
-    /**
-     * Compute external time instant (Right)
-     * Lane 0: 0.5 * R_{swi}(t) * f_{pri}(t)
-     * Lane 1 gets 0.0 so it doesn't alter its accumulator
-     * This product is implicit with FMA operation
-     */
-    v2dFailP = vec_insert(0.5 * data->primaryFailureDensity[time], v2dZeros, 0);
-    v2dTmp = vec_insert(data->switchReliability[time], v2dZeros, 0);
-
-    /* Add the current products to the result using the SIMD Kahan's method */
-    v2dY = vec_msub(v2dFailP, v2dTmp, v2dC);
-    v2dTSum = vec_add(v2dSum, v2dY);
-    v2dC = vec_sub(vec_sub(v2dTSum, v2dSum), v2dY);
-
-    /* Apply Kahan compensation to clean the accumulated sums */
-    v2dSum = vec_sub(v2dTSum, v2dC);
-
-    /* Force Lane 1 to be 0.0 using vec_insert */
-    v2dSum = vec_insert(0.0, v2dSum, 1);
-
-    /**
-     * Multiply the final vector result with the delta time.
-     * Since Lane 1, is 0.0, 0.0 * deltaT remains strictly 0.0
-     */
-    v2dTSum = vec_splats(data->deltaT);
-    v2dSum = vec_mul(v2dSum, v2dTSum);
-
-    return v2dSum;
+    /* Horizontal compensated sum and scale by deltaT */
+    return vec_mul(rbdIntegralKahanHsumV2dVsx(&acc), vec_splats(config->deltaT));
 }
 
 

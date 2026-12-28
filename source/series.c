@@ -148,6 +148,9 @@ static int rbdSeriesInternal(double *reliabilities, double *output, unsigned cha
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     /* Compute the number of used cores given the number of times */
     numCores = computeNumCores(numTimes);
+    if (numCores > (SIZE_MAX / sizeof(struct rbdSeriesData))) {
+        return -1;
+    }
 
     /* Allocate Series RBD data array, return -1 in case of allocation failure */
     data = (struct rbdSeriesData *)malloc(sizeof(struct rbdSeriesData) * numCores);

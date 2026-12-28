@@ -2,7 +2,7 @@
 C_SRCS += \
 ../source/amd64/fma3/bdd_amd64_fma3.c \
 ../source/amd64/fma3/bridge_amd64_fma3.c \
-../source/amd64/fma3/cold_standby_amd64_fma3.c \
+../source/amd64/fma3/fft_amd64_fma3.c \
 ../source/amd64/fma3/hot_standby_amd64_fma3.c \
 ../source/amd64/fma3/integral_amd64_fma3.c \
 ../source/amd64/fma3/koon_amd64_fma3.c \
@@ -11,7 +11,7 @@ C_SRCS += \
 C_DEPS += \
 ./source/amd64/fma3/bdd_amd64_fma3.d \
 ./source/amd64/fma3/bridge_amd64_fma3.d \
-./source/amd64/fma3/cold_standby_amd64_fma3.d \
+./source/amd64/fma3/fft_amd64_fma3.d \
 ./source/amd64/fma3/hot_standby_amd64_fma3.d \
 ./source/amd64/fma3/integral_amd64_fma3.d \
 ./source/amd64/fma3/koon_amd64_fma3.d \
@@ -20,7 +20,7 @@ C_DEPS += \
 OBJS_AR += \
 ./source/amd64/fma3/bdd_amd64_fma3.ar.o \
 ./source/amd64/fma3/bridge_amd64_fma3.ar.o \
-./source/amd64/fma3/cold_standby_amd64_fma3.ar.o \
+./source/amd64/fma3/fft_amd64_fma3.ar.o \
 ./source/amd64/fma3/hot_standby_amd64_fma3.ar.o \
 ./source/amd64/fma3/integral_amd64_fma3.ar.o \
 ./source/amd64/fma3/koon_amd64_fma3.ar.o \
@@ -29,7 +29,7 @@ OBJS_AR += \
 OBJS_SO += \
 ./source/amd64/fma3/bdd_amd64_fma3.so.o \
 ./source/amd64/fma3/bridge_amd64_fma3.so.o \
-./source/amd64/fma3/cold_standby_amd64_fma3.so.o \
+./source/amd64/fma3/fft_amd64_fma3.so.o \
 ./source/amd64/fma3/hot_standby_amd64_fma3.so.o \
 ./source/amd64/fma3/integral_amd64_fma3.so.o \
 ./source/amd64/fma3/koon_amd64_fma3.so.o \

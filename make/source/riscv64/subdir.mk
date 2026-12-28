@@ -4,7 +4,9 @@ C_SRCS += \
 ../source/riscv64/bridge_riscv64.c \
 ../source/riscv64/cold_standby_riscv64.c \
 ../source/riscv64/failure_density_riscv64.c \
+../source/riscv64/fft_riscv64.c \
 ../source/riscv64/hot_standby_riscv64.c \
+../source/riscv64/integral_riscv64.c \
 ../source/riscv64/koon_riscv64.c \
 ../source/riscv64/parallel_riscv64.c \
 ../source/riscv64/processor_riscv64.c \
@@ -16,7 +18,9 @@ C_DEPS += \
 ./source/riscv64/bridge_riscv64.d \
 ./source/riscv64/cold_standby_riscv64.d \
 ./source/riscv64/failure_density_riscv64.d \
+./source/riscv64/fft_riscv64.d \
 ./source/riscv64/hot_standby_riscv64.d \
+./source/riscv64/integral_riscv64.d \
 ./source/riscv64/koon_riscv64.d \
 ./source/riscv64/parallel_riscv64.d \
 ./source/riscv64/processor_riscv64.d \
@@ -28,7 +32,9 @@ OBJS_AR += \
 ./source/riscv64/bridge_riscv64.ar.o \
 ./source/riscv64/cold_standby_riscv64.ar.o \
 ./source/riscv64/failure_density_riscv64.ar.o \
+./source/riscv64/fft_riscv64.ar.o \
 ./source/riscv64/hot_standby_riscv64.ar.o \
+./source/riscv64/integral_riscv64.ar.o \
 ./source/riscv64/koon_riscv64.ar.o \
 ./source/riscv64/parallel_riscv64.ar.o \
 ./source/riscv64/processor_riscv64.ar.o \
@@ -40,7 +46,9 @@ OBJS_SO += \
 ./source/riscv64/bridge_riscv64.so.o \
 ./source/riscv64/cold_standby_riscv64.so.o \
 ./source/riscv64/failure_density_riscv64.so.o \
+./source/riscv64/fft_riscv64.so.o \
 ./source/riscv64/hot_standby_riscv64.so.o \
+./source/riscv64/integral_riscv64.so.o \
 ./source/riscv64/koon_riscv64.so.o \
 ./source/riscv64/parallel_riscv64.so.o \
 ./source/riscv64/processor_riscv64.so.o \

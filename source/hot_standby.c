@@ -25,6 +25,7 @@
 #include "hot_standby.h"
 
 #include "failure_density.h"
+#include "integral.h"
 
 
 /**
@@ -73,20 +74,25 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
 #endif /* CPU_SMP */
     int res;
     double *primaryFailureDensity;
+    const double *forwardFactors[2];
+    struct rbdIntegralConfig integralCfg;
 
     /* If N is different from RBD_HOT_STANDBY_COMPONENTS return -1 */
     if (numComponents != RBD_HOT_STANDBY_COMPONENTS) {
         return -1;
     }
 
-    res = 0;
-
     /* Check validity of time difference between two consecutive time instants */
-    if (deltaT <= 0.0) {
+    if (!(deltaT > 0.0)) {
         return -1;
     }
 
+    res = 0;
+
     /* Allocate array for Primary Failure Density, return -1 in case of allocation failure */
+    if (numTimes > (SIZE_MAX / sizeof(double))) {
+        return -1;
+    }
     primaryFailureDensity = (double *)malloc(sizeof(double) * numTimes);
     if (primaryFailureDensity == NULL) {
         return -1;
@@ -95,14 +101,39 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
     /* Compute Failure Density of the Primary component */
     rbdFailureDensityWorker(&reliabilities[0], &primaryFailureDensity[0], numTimes, deltaT);
 
+    /* Configure forward-only integral: \int_0^t f_pri(\tau) * R_swi(\tau) d\tau */
+    forwardFactors[0] = primaryFailureDensity;
+    forwardFactors[1] = &reliabilities[numTimes * 2U];
+
+    RBD_MEMSET(&integralCfg, 0, sizeof(struct rbdIntegralConfig));
+    integralCfg.forwardFactors = forwardFactors;
+    integralCfg.numForward = 2U;
+    integralCfg.convolvedFactors = NULL;
+    integralCfg.numConvolved = 0U;
+    integralCfg.numTimes = numTimes;
+    integralCfg.deltaT = deltaT;
+    integralCfg.flags = 0U;
+
+    /* Compute integral directly in-place into output array (O(T / P) with SMP + SIMD) */
+    res = rbdIntegral(&integralCfg, output);
+
+    /* Free Primary Failure Density array (no longer needed after integral computation) */
+    free(primaryFailureDensity);
+
+    if (res != 0) {
+        return -1;
+    }
+
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     /* Compute the number of used cores given the number of times */
     numCores = computeNumCores(numTimes);
+    if (numCores > (SIZE_MAX / sizeof(struct rbdHotStandbyData))) {
+        return -1;
+    }
 
     /* Allocate Hot Stand-by RBD data array, return -1 in case of allocation failure */
     data = (struct rbdHotStandbyData *)malloc(sizeof(struct rbdHotStandbyData) * numCores);
     if (data == NULL) {
-        free(primaryFailureDensity);
         return -1;
     }
 
@@ -112,7 +143,6 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
         threadHandles = allocateThreadHandles(numCores - 1);
         if (threadHandles == NULL) {
             free(data);
-            free(primaryFailureDensity);
             return -1;
         }
 
@@ -122,12 +152,9 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
             data[idx].batchIdx = idx;
             data[idx].numCores = numCores;
             data[idx].primaryReliability = &reliabilities[0];
-            data[idx].primaryFailureDensity = primaryFailureDensity;
             data[idx].standbyReliability = &reliabilities[numTimes];
-            data[idx].switchReliability = &reliabilities[numTimes * 2];
             data[idx].output = output;
             data[idx].numTimes = numTimes;
-            data[idx].deltaT = deltaT;
 
             /* Create the Hot Stand-by RBD Worker thread */
             if (createThread(threadHandles, idx - 1, &rbdHotStandbyWorker, &data[idx]) < 0) {
@@ -141,12 +168,9 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
             data[0].batchIdx = 0;
             data[0].numCores = numCores;
             data[0].primaryReliability = &reliabilities[0];
-            data[0].primaryFailureDensity = primaryFailureDensity;
             data[0].standbyReliability = &reliabilities[numTimes];
-            data[0].switchReliability = &reliabilities[numTimes * 2];
             data[0].output = output;
             data[0].numTimes = numTimes;
-            data[0].deltaT = deltaT;
 
             /* Directly invoke the Hot Stand-by RBD Worker */
             (void)rbdHotStandbyWorker(&data[0]);
@@ -165,24 +189,18 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
         data[0].batchIdx = 0;
         data[0].numCores = 1;
         data[0].primaryReliability = &reliabilities[0];
-        data[0].primaryFailureDensity = primaryFailureDensity;
         data[0].standbyReliability = &reliabilities[numTimes];
-        data[0].switchReliability = &reliabilities[numTimes * 2];
         data[0].output = output;
         data[0].numTimes = numTimes;
-        data[0].deltaT = deltaT;
 
         /* Directly invoke the Hot Stand-by RBD Worker */
         (void)rbdHotStandbyWorker(&data[0]);
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     }
 
-    /* Free Parallel RBD data array */
+    /* Free Hot Stand-by RBD data array */
     free(data);
 #endif /* CPU_SMP */
-
-    /* Free Primary Failure Density array */
-    free(primaryFailureDensity);
 
     return res;
 }

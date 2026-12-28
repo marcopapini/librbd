@@ -26,7 +26,6 @@
 #if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../cold_standby_aarch64.h"
-#include "../integral_aarch64.h"
 
 
 static void rbdColdStandbyStepVNdSve(svbool_t pg, struct rbdColdStandbyData *data, unsigned int time);
@@ -77,8 +76,6 @@ HIDDEN FUNCTION_TARGET("+sve") void *rbdColdStandbyWorkerSve(struct rbdColdStand
         vectorSize = svcntp_b64(svptrue_b64(), pg);
         /* Prefetch for next iteration */
         prefetchRead(data->primaryReliability, 1, data->numTimes, time + vectorSize);
-        prefetchRead(data->primaryFailureDensity, 1, data->numTimes, time + vectorSize);
-        prefetchRead(data->standbyReliabilityRev, 1, data->numTimes, time + vectorSize);
         prefetchWrite(data->output, 1, data->numTimes, time + vectorSize);
         /* Compute reliability of Cold Stand-by RBD at current time instant */
         rbdColdStandbyStepVNdSve(pg, data, time);
@@ -120,7 +117,7 @@ static FUNCTION_TARGET("+sve") void rbdColdStandbyStepVNdSve(svbool_t pg, struct
 
     /* Compute reliability of Hot Stand-by RBD at current time instant */
     vNdPri = svld1(pg, &data->primaryReliability[time]);
-    vNdTmp = rbdIntegralColdStandbyVNdSve(pg, data, time);
+    vNdTmp = svld1(pg, &data->output[time]);
     vNdRes = svadd_f64_x(pg, vNdPri, vNdTmp);
 
     /* Cap the computed reliability and set it into output array */

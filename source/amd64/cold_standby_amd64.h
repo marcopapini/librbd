@@ -31,9 +31,6 @@
 /* Platform-specific functions for amd64 AVX instruction set */
 void *rbdColdStandbyWorkerAvx(struct rbdColdStandbyData *data);
 
-/* Platform-specific functions for amd64 FMA3 instruction set */
-void *rbdColdStandbyWorkerFma3(struct rbdColdStandbyData *data);
-
 /* Platform-specific functions for amd64 AVX512F instruction set */
 void *rbdColdStandbyWorkerAvx512f(struct rbdColdStandbyData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */

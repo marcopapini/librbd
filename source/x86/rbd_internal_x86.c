@@ -27,6 +27,7 @@
 
 
 VARIABLE_TARGET("sse2") const __m128d v2dZeros = {0.0, 0.0};
+VARIABLE_TARGET("sse2") const __m128d v2dMinusZeros = {-0.0, -0.0};
 VARIABLE_TARGET("sse2") const __m128d v2dOnes = {1.0, 1.0};
 VARIABLE_TARGET("sse2") const __m128d v2dTwos = {2.0, 2.0};
 VARIABLE_TARGET("sse2") const __m128d v2dHalfs = {0.5, 0.5};

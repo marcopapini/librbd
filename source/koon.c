@@ -555,6 +555,9 @@ static int rbdKooNGenericShannon(double *reliabilities, double *output, unsigned
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     /* Compute the number of used cores given the number of times */
     numCores = computeNumCores(numTimes);
+    if (numCores > (SIZE_MAX / sizeof(struct rbdKooNGenericShannonData))) {
+        return -1;
+    }
 #endif /* CPU_SMP */
 
     res = 0;
@@ -691,6 +694,10 @@ static int rbdKooNGenericBdd(double *reliabilities, double *output, unsigned cha
 
     /* Allocate cache used to build the KooN BDD */
     cacheSize = (numComponents + 1) * (minComponents + 1);
+    if (cacheSize > (SIZE_MAX / sizeof(int))) {
+        bddFree(koonToBdd.bdd);
+        return -1;
+    }
     koonToBdd.cache = (int *)malloc(cacheSize * sizeof(int));
     if (koonToBdd.cache == NULL) {
         bddFree(koonToBdd.bdd);
@@ -853,6 +860,9 @@ static int rbdKooNIdenticalBinomial(double *reliabilities, double *output, unsig
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     /* Compute the number of used cores given the number of times */
     numCores = computeNumCores(numTimes);
+    if (numCores > (SIZE_MAX / sizeof(struct rbdKooNIdenticalData))) {
+        return -1;
+    }
 
     /* Allocate generic KooN RBD data array, return -1 in case of allocation failure */
     koonData = (struct rbdKooNIdenticalData *)malloc(sizeof(struct rbdKooNIdenticalData) * numCores);
@@ -984,6 +994,10 @@ static int rbdKooNIdenticalBdd(double *reliabilities, double *output, unsigned c
 
     /* Allocate cache used to build the KooN BDD */
     cacheSize = (numComponents + 1) * (minComponents + 1);
+    if (cacheSize > (SIZE_MAX / sizeof(int))) {
+        bddFree(koonToBdd.bdd);
+        return -1;
+    }
     koonToBdd.cache = (int *)malloc(cacheSize * sizeof(int));
     if (koonToBdd.cache == NULL) {
         bddFree(koonToBdd.bdd);

@@ -23,7 +23,6 @@
 #include "../generic/rbd_internal_generic.h"
 
 #include "../hot_standby.h"
-#include "../integral.h"
 
 
 static void rbdHotStandbyStepS1d(struct rbdHotStandbyData *data, unsigned int time);
@@ -128,8 +127,7 @@ static void rbdHotStandbyStepS1d(struct rbdHotStandbyData *data, unsigned int ti
     double s1dRes;
 
     /* Compute reliability of Hot Stand-by RBD at current time instant */
-    s1dRes = data->primaryReliability[time] + data->standbyReliability[time] *
-                                              rbdIntegralHotStandbyS1d(data, time);
+    s1dRes = data->primaryReliability[time] + data->standbyReliability[time] * data->output[time];
 
     /* Cap the computed reliability and set it into output array */
     data->output[time] = capReliabilityS1d(s1dRes);

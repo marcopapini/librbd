@@ -151,6 +151,9 @@ static int rbdBridgeInternal(double *reliabilities, double *output, unsigned cha
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     /* Compute the number of used cores given the number of times */
     numCores = computeNumCores(numTimes);
+    if (numCores > (SIZE_MAX / sizeof(struct rbdBridgeData))) {
+        return -1;
+    }
 
     /* Allocate Bridge RBD data array, return -1 in case of allocation failure */
     data = (struct rbdBridgeData *)malloc(sizeof(struct rbdBridgeData) * numCores);

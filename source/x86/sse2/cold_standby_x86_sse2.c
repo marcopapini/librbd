@@ -25,7 +25,6 @@
 #if (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_x86.h"
 #include "../cold_standby_x86.h"
-#include "../integral_x86.h"
 
 
 static void rbdColdStandbyStepV2dSse2(struct rbdColdStandbyData *data, unsigned int time);
@@ -64,8 +63,6 @@ HIDDEN void *rbdColdStandbyWorkerSse2(struct rbdColdStandbyData *data)
     while ((time + V2D) <= data->numTimes) {
         /* Prefetch for next iteration */
         prefetchRead(data->primaryReliability, 1, data->numTimes, time + (data->numCores * V2D));
-        prefetchRead(data->primaryFailureDensity, 1, data->numTimes, time + (data->numCores * V2D));
-        prefetchRead(data->standbyReliabilityRev, 1, data->numTimes, time + (data->numCores * V2D));
         prefetchWrite(data->output, 1, data->numTimes, time + (data->numCores * V2D));
         /* Compute reliability of Cold Stand-by RBD at current time instant */
         rbdColdStandbyStepV2dSse2(data, time);
@@ -110,7 +107,7 @@ static FUNCTION_TARGET("sse2") void rbdColdStandbyStepV2dSse2(struct rbdColdStan
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v2dPri = _mm_loadu_pd(&data->primaryReliability[time]);
-    v2dTmp = rbdIntegralColdStandbyV2dSse2(data, time);
+    v2dTmp = _mm_loadu_pd(&data->output[time]);
     v2dRes = _mm_add_pd(v2dTmp, v2dPri);
 
     /* Cap the computed reliability and set it into output array */
@@ -145,7 +142,7 @@ static FUNCTION_TARGET("sse2") void rbdColdStandbyStepV1dSse2(struct rbdColdStan
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v2dPri = _mm_load_sd(&data->primaryReliability[time]);
-    v2dTmp = rbdIntegralColdStandbyV1dSse2(data, time);
+    v2dTmp = _mm_load_sd(&data->output[time]);
     v2dRes = _mm_add_sd(v2dTmp, v2dPri);
 
     /* Cap the computed reliability and set it into output array */

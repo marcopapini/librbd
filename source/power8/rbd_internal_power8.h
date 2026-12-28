@@ -33,8 +33,10 @@
 
 #ifdef COMPILER_GCC
 typedef __vector double double64x2;
+typedef __vector unsigned long long uint64x2;
 #else
 typedef vector double double64x2;
+typedef vector unsigned long long uint64x2;
 #endif
 
 
@@ -51,6 +53,7 @@ struct rbdKooNGenericShannonRecursionData
 
 
 extern const double64x2 v2dZeros;
+extern const double64x2 v2dMinusZeros;
 extern const double64x2 v2dOnes;
 extern const double64x2 v2dTwos;
 extern const double64x2 v2dHalfs;
@@ -75,9 +78,9 @@ extern const double64x2 v2dHalfs;
  */
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
-    unsigned long long alignAddr;
+    uintptr_t alignAddr;
     RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
-    alignAddr = ((unsigned long long)(&data->buff) + sizeof(double64x2) - 1) & ~(sizeof(double64x2) - 1);
+    alignAddr = ((uintptr_t)(&data->buff) + sizeof(double64x2) - 1U) & ~(uintptr_t)(sizeof(double64x2) - 1U);
     data->s1dR = (double *)alignAddr;
     data->v2dR = (double64x2 *)alignAddr;
 }
@@ -115,7 +118,7 @@ static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 capReliabilityV2dV
  * Load a vector of doubles with POWER8 VSX 128bit
  *
  * Input:
- *      double *addr
+ *      const double *addr
  *
  * Output:
  *      None
@@ -129,7 +132,7 @@ static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 capReliabilityV2dV
  * Return (double64x2):
  *  Loaded vector
  */
-static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 vectorLoad(double *addr)
+static inline ALWAYS_INLINE FUNCTION_TARGET("vsx") double64x2 vectorLoad(const double *addr)
 {
 #ifdef COMPILER_GCC
     return vec_vsx_ld(0, addr);

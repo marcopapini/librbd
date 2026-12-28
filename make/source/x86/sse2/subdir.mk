@@ -4,6 +4,7 @@ C_SRCS += \
 ../source/x86/sse2/bridge_x86_sse2.c \
 ../source/x86/sse2/cold_standby_x86_sse2.c \
 ../source/x86/sse2/failure_density_x86_sse2.c \
+../source/x86/sse2/fft_x86_sse2.c \
 ../source/x86/sse2/hot_standby_x86_sse2.c \
 ../source/x86/sse2/integral_x86_sse2.c \
 ../source/x86/sse2/koon_x86_sse2.c \
@@ -16,6 +17,7 @@ C_DEPS += \
 ./source/x86/sse2/bridge_x86_sse2.d \
 ./source/x86/sse2/cold_standby_x86_sse2.d \
 ./source/x86/sse2/failure_density_x86_sse2.d \
+./source/x86/sse2/fft_x86_sse2.d \
 ./source/x86/sse2/hot_standby_x86_sse2.d \
 ./source/x86/sse2/integral_x86_sse2.d \
 ./source/x86/sse2/koon_x86_sse2.d \
@@ -28,6 +30,7 @@ OBJS_AR += \
 ./source/x86/sse2/bridge_x86_sse2.ar.o \
 ./source/x86/sse2/cold_standby_x86_sse2.ar.o \
 ./source/x86/sse2/failure_density_x86_sse2.ar.o \
+./source/x86/sse2/fft_x86_sse2.ar.o \
 ./source/x86/sse2/hot_standby_x86_sse2.ar.o \
 ./source/x86/sse2/integral_x86_sse2.ar.o \
 ./source/x86/sse2/koon_x86_sse2.ar.o \
@@ -40,6 +43,7 @@ OBJS_SO += \
 ./source/x86/sse2/bridge_x86_sse2.so.o \
 ./source/x86/sse2/cold_standby_x86_sse2.so.o \
 ./source/x86/sse2/failure_density_x86_sse2.so.o \
+./source/x86/sse2/fft_x86_sse2.so.o \
 ./source/x86/sse2/hot_standby_x86_sse2.so.o \
 ./source/x86/sse2/integral_x86_sse2.so.o \
 ./source/x86/sse2/koon_x86_sse2.so.o \

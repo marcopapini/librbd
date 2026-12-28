@@ -29,10 +29,10 @@
 
 #if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for POWER8 VSX instruction set */
-double64x2 rbdIntegralColdStandbyV2dVsx(struct rbdColdStandbyData *data, unsigned int time);
-double64x2 rbdIntegralColdStandbyV1dVsx(struct rbdColdStandbyData *data, unsigned int time);
-double64x2 rbdIntegralHotStandbyV2dVsx(struct rbdHotStandbyData *data, unsigned int time);
-double64x2 rbdIntegralHotStandbyV1dVsx(struct rbdHotStandbyData *data, unsigned int time);
+int rbdIntegralPrepareV2dVsx(const struct rbdIntegralConfig *srcConfig, struct rbdIntegralWorkspace *ws, struct rbdIntegralPrepared *prepared);
+int rbdIntegralRangeV2dVsx(struct rbdIntegralData *data);
+int rbdIntegralApplyOffsetV2dVsx(const struct rbdIntegralData *data);
+int rbdIntegralFftV2dVsx(const struct rbdIntegralData *data);
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */
 
 

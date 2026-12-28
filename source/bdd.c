@@ -188,11 +188,15 @@ EXTERN struct bdd *bddInit(unsigned int initialNodes, unsigned int cacheSize)
     /* Initialize and allocate BDD Nodes */
     mgr->maxNodes = initialNodes;
     mgr->stepNodes = initialNodes;
-    mgr->nodes = (struct bddnode *)malloc(mgr->maxNodes * sizeof(struct bddnode));
+    if (mgr->maxNodes <= (SIZE_MAX / sizeof(struct bddnode))) {
+        mgr->nodes = (struct bddnode *)malloc(mgr->maxNodes * sizeof(struct bddnode));
+    }
 
     /* Initialize and allocate BDD Nodes hash table */
     mgr->uniqueTableSize = nextPow2(initialNodes) << 1;
-    mgr->uniqueTable = (int *)malloc(mgr->uniqueTableSize * sizeof(int));
+    if ((mgr->uniqueTableSize != 0) && (mgr->uniqueTableSize <= (SIZE_MAX / sizeof(int)))) {
+        mgr->uniqueTable = (int *)malloc(mgr->uniqueTableSize * sizeof(int));
+    }
 
     /* Initialize and allocate BDD Variables */
     mgr->maxVars = BDD_VAR_MIN_SIZE;
@@ -200,11 +204,15 @@ EXTERN struct bdd *bddInit(unsigned int initialNodes, unsigned int cacheSize)
 
     /* Initialize and allocate BDD Variables hash table */
     mgr->varTableSize = nextPow2(BDD_VAR_MIN_SIZE);
-    mgr->varTable = (int *)malloc(mgr->varTableSize * sizeof(int));
+    if ((mgr->varTableSize != 0) && (mgr->varTableSize <= (SIZE_MAX / sizeof(int)))) {
+        mgr->varTable = (int *)malloc(mgr->varTableSize * sizeof(int));
+    }
 
     /* Initialize and allocate BDD cache */
     mgr->cacheSize = nextPow2(cacheSize);
-    mgr->opCache = (struct bddcacheentry *)malloc(mgr->cacheSize * sizeof(struct bddcacheentry));
+    if ((mgr->cacheSize != 0) && (mgr->cacheSize <= (SIZE_MAX / sizeof(struct bddcacheentry)))) {
+        mgr->opCache = (struct bddcacheentry *)malloc(mgr->cacheSize * sizeof(struct bddcacheentry));
+    }
 
     if ((mgr->nodes == NULL) || (mgr->uniqueTable == NULL) ||
         (mgr->vars == NULL) || (mgr->varTable == NULL) ||
@@ -345,6 +353,9 @@ EXTERN int bddAddVar(struct bdd *bdd, const char *name, double *reliability)
         newMax = bdd->maxVars + BDD_VAR_MIN_SIZE;
 
         /* Reallocate BDD Variables array */
+        if ((newMax <= bdd->maxVars) || (newMax > SIZE_MAX / sizeof(struct bddvar))) {
+            return -1;
+        }
         newVars = realloc(bdd->vars, newMax * sizeof(struct bddvar));
         if (newVars == NULL) {
             return -1;
@@ -669,6 +680,9 @@ static int bddGetNode(struct bdd *mgr, unsigned int var, int high, int low)
         newMax = mgr->maxNodes + mgr->stepNodes;
 
         /* Reallocate BDD Nodes array */
+        if ((newMax <= mgr->maxNodes) || (newMax > (SIZE_MAX / sizeof(struct bddnode)))) {
+            return -1;
+        }
         newNodes = realloc(mgr->nodes, newMax * sizeof(struct bddnode));
         if (newNodes == NULL) {
             return -1;
@@ -730,6 +744,9 @@ static int bddNodeRehash(struct bdd *mgr)
 
     /* Compute new hash table size */
     newHashSize = mgr->uniqueTableSize << 1;
+    if ((newHashSize < mgr->uniqueTableSize) || (newHashSize > (SIZE_MAX / sizeof(int)))) {
+        return -1;
+    }
     /* Allocate new hash table */
     newTable = (int *)malloc(newHashSize * sizeof(int));
     if (newTable == NULL) {
@@ -982,6 +999,9 @@ static int bddAllocPool(struct rbdBddData *data)
     bddFreePool(data);
 
     /* Try to allocate the pool of values for all BDD Nodes of the BDD */
+    if (data->bdd->numNodes > (SIZE_MAX / sizeof(double) / BDD_WINDOW_SIZE)) {
+        return -1;
+    }
     data->valuePool = (double *)malloc(data->bdd->numNodes * BDD_WINDOW_SIZE * sizeof(double));
     if (data->valuePool == NULL) {
         return -1;

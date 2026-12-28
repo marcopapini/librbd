@@ -29,10 +29,10 @@
 
 #if (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for x86 SSE2 instruction set */
-__m128d rbdIntegralColdStandbyV2dSse2(struct rbdColdStandbyData *data, unsigned int time);
-__m128d rbdIntegralColdStandbyV1dSse2(struct rbdColdStandbyData *data, unsigned int time);
-__m128d rbdIntegralHotStandbyV2dSse2(struct rbdHotStandbyData *data, unsigned int time);
-__m128d rbdIntegralHotStandbyV1dSse2(struct rbdHotStandbyData *data, unsigned int time);
+int rbdIntegralPrepareV2dSse2(const struct rbdIntegralConfig *srcConfig, struct rbdIntegralWorkspace *ws, struct rbdIntegralPrepared *prepared);
+int rbdIntegralRangeV2dSse2(struct rbdIntegralData *data);
+int rbdIntegralApplyOffsetV2dSse2(const struct rbdIntegralData *data);
+int rbdIntegralFftV2dSse2(const struct rbdIntegralData *data);
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
 
 

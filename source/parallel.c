@@ -148,6 +148,9 @@ static int rbdParallelInternal(double *reliabilities, double *output, unsigned c
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     /* Compute the number of used cores given the number of times */
     numCores = computeNumCores(numTimes);
+    if (numCores > (SIZE_MAX / sizeof(struct rbdParallelData))) {
+        return -1;
+    }
 
     /* Allocate Parallel RBD data array, return -1 in case of allocation failure */
     data = (struct rbdParallelData *)malloc(sizeof(struct rbdParallelData) * numCores);

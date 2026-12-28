@@ -26,7 +26,6 @@
 #if !defined(COMPILER_VS)
 #include "../rbd_internal_aarch64.h"
 #include "../hot_standby_aarch64.h"
-#include "../integral_aarch64.h"
 
 
 static void rbdHotStandbyStepVNdSve(svbool_t pg, struct rbdHotStandbyData *data, unsigned int time);
@@ -120,7 +119,7 @@ static FUNCTION_TARGET("+sve") void rbdHotStandbyStepVNdSve(svbool_t pg, struct 
     /* Compute reliability of Hot Stand-by RBD at current time instant */
     vNdPri = svld1(pg, &data->primaryReliability[time]);
     vNdTmp = svld1(pg, &data->standbyReliability[time]);
-    vNdRes = rbdIntegralHotStandbyVNdSve(pg, data, time);
+    vNdRes = svld1(pg, &data->output[time]);
     vNdRes = svmla_f64_x(pg, vNdPri, vNdRes, vNdTmp);
 
     /* Cap the computed reliability and set it into output array */

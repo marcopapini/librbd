@@ -25,7 +25,6 @@
 #if defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_power8.h"
 #include "../cold_standby_power8.h"
-#include "../integral_power8.h"
 
 
 static void rbdColdStandbyStepV2dVsx(struct rbdColdStandbyData *data, unsigned int time);
@@ -64,8 +63,6 @@ HIDDEN void *rbdColdStandbyWorkerVsx(struct rbdColdStandbyData *data)
     while ((time + V2D) <= data->numTimes) {
         /* Prefetch for next iteration */
         prefetchRead(data->primaryReliability, 1, data->numTimes, time + (data->numCores * V2D));
-        prefetchRead(data->primaryFailureDensity, 1, data->numTimes, time + (data->numCores * V2D));
-        prefetchRead(data->standbyReliabilityRev, 1, data->numTimes, time + (data->numCores * V2D));
         prefetchWrite(data->output, 1, data->numTimes, time + (data->numCores * V2D));
         /* Compute reliability of Cold Stand-by RBD at current time instant */
         rbdColdStandbyStepV2dVsx(data, time);
@@ -110,7 +107,7 @@ static FUNCTION_TARGET("vsx") void rbdColdStandbyStepV2dVsx(struct rbdColdStandb
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v2dPri = vectorLoad(&data->primaryReliability[time]);
-    v2dTmp = rbdIntegralColdStandbyV2dVsx(data, time);
+    v2dTmp = vectorLoad(&data->output[time]);
     v2dRes = vec_add(v2dTmp, v2dPri);
 
     /* Cap the computed reliability and set it into output array */
@@ -145,7 +142,7 @@ static FUNCTION_TARGET("vsx") void rbdColdStandbyStepV1dVsx(struct rbdColdStandb
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v2dPri = vec_promote(data->primaryReliability[time], 0);
-    v2dTmp = rbdIntegralColdStandbyV1dVsx(data, time);
+    v2dTmp = vec_promote(data->output[time], 0);
     v2dRes = vec_add(v2dTmp, v2dPri);
 
     /* Cap the computed reliability and set it into output array */

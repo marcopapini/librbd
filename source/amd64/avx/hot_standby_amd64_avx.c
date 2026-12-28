@@ -25,7 +25,6 @@
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_amd64.h"
 #include "../hot_standby_amd64.h"
-#include "../integral_amd64.h"
 
 
 static void rbdHotStandbyStepV4dAvx(struct rbdHotStandbyData *data, unsigned int time);
@@ -118,7 +117,7 @@ static FUNCTION_TARGET("avx") void rbdHotStandbyStepV4dAvx(struct rbdHotStandbyD
     /* Compute reliability of Hot Stand-by RBD at current time instant */
     v4dPri = _mm256_loadu_pd(&data->primaryReliability[time]);
     v4dTmp = _mm256_loadu_pd(&data->standbyReliability[time]);
-    v4dRes = rbdIntegralHotStandbyV4dAvx(data, time);
+    v4dRes = _mm256_loadu_pd(&data->output[time]);
     v4dRes = _mm256_mul_pd(v4dRes, v4dTmp);
     v4dRes = _mm256_add_pd(v4dRes, v4dPri);
 
@@ -155,7 +154,7 @@ static FUNCTION_TARGET("avx") void rbdHotStandbyStepV2dAvx(struct rbdHotStandbyD
     /* Compute reliability of Hot Stand-by RBD at current time instant */
     v2dPri = _mm_loadu_pd(&data->primaryReliability[time]);
     v2dTmp = _mm_loadu_pd(&data->standbyReliability[time]);
-    v2dRes = rbdIntegralHotStandbyV2dAvx(data, time);
+    v2dRes = _mm_loadu_pd(&data->output[time]);
     v2dRes = _mm_mul_pd(v2dRes, v2dTmp);
     v2dRes = _mm_add_pd(v2dRes, v2dPri);
 
@@ -192,7 +191,7 @@ static FUNCTION_TARGET("avx") void rbdHotStandbyStepV1dAvx(struct rbdHotStandbyD
     /* Compute reliability of Hot Stand-by RBD at current time instant */
     v2dPri = _mm_load_sd(&data->primaryReliability[time]);
     v2dTmp = _mm_load_sd(&data->standbyReliability[time]);
-    v2dRes = _mm256_castpd256_pd128(rbdIntegralHotStandbyV1dAvx(data, time));
+    v2dRes = _mm_load_sd(&data->output[time]);
     v2dRes = _mm_mul_sd(v2dRes, v2dTmp);
     v2dRes = _mm_add_sd(v2dRes, v2dPri);
 

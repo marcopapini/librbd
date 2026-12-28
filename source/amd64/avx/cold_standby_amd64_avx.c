@@ -25,7 +25,6 @@
 #if defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_amd64.h"
 #include "../cold_standby_amd64.h"
-#include "../integral_amd64.h"
 
 
 static void rbdColdStandbyStepV4dAvx(struct rbdColdStandbyData *data, unsigned int time);
@@ -65,8 +64,6 @@ HIDDEN void *rbdColdStandbyWorkerAvx(struct rbdColdStandbyData *data)
     while ((time + V4D) <= data->numTimes) {
         /* Prefetch for next iteration */
         prefetchRead(data->primaryReliability, 1, data->numTimes, time + (data->numCores * V4D));
-        prefetchRead(data->primaryFailureDensity, 1, data->numTimes, time + (data->numCores * V4D));
-        prefetchRead(data->standbyReliabilityRev, 1, data->numTimes, time + (data->numCores * V4D));
         prefetchWrite(data->output, 1, data->numTimes, time + (data->numCores * V4D));
         /* Compute reliability of Cold Stand-by RBD at current time instant */
         rbdColdStandbyStepV4dAvx(data, time);
@@ -118,7 +115,7 @@ static FUNCTION_TARGET("avx") void rbdColdStandbyStepV4dAvx(struct rbdColdStandb
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v4dPri = _mm256_loadu_pd(&data->primaryReliability[time]);
-    v4dTmp = rbdIntegralColdStandbyV4dAvx(data, time);
+    v4dTmp = _mm256_loadu_pd(&data->output[time]);
     v4dRes = _mm256_add_pd(v4dTmp, v4dPri);
 
     /* Cap the computed reliability and set it into output array */
@@ -153,7 +150,7 @@ static FUNCTION_TARGET("avx") void rbdColdStandbyStepV2dAvx(struct rbdColdStandb
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v2dPri = _mm_loadu_pd(&data->primaryReliability[time]);
-    v2dTmp = rbdIntegralColdStandbyV2dAvx(data, time);
+    v2dTmp = _mm_loadu_pd(&data->output[time]);
     v2dRes = _mm_add_pd(v2dTmp, v2dPri);
 
     /* Cap the computed reliability and set it into output array */
@@ -188,7 +185,7 @@ static FUNCTION_TARGET("avx") void rbdColdStandbyStepV1dAvx(struct rbdColdStandb
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v2dPri = _mm_load_sd(&data->primaryReliability[time]);
-    v2dTmp = _mm256_castpd256_pd128(rbdIntegralColdStandbyV1dAvx(data, time));
+    v2dTmp = _mm_load_sd(&data->output[time]);
     v2dRes = _mm_add_sd(v2dTmp, v2dPri);
 
     /* Cap the computed reliability and set it into output array */

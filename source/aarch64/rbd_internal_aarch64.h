@@ -88,9 +88,9 @@ extern const float64x1_t v1dHalfs;
  */
 static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
 {
-    unsigned long long alignAddr;
+    uintptr_t alignAddr;
     RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
-    alignAddr = ((unsigned long long)(&data->buff) + sizeof(float64x2_t) - 1) & ~(sizeof(float64x2_t) - 1);
+    alignAddr = ((uintptr_t)(&data->buff) + sizeof(float64x2_t) - 1U) & ~(uintptr_t)(sizeof(float64x2_t) - 1U);
     data->s1dR = (double *)alignAddr;
     data->v1dR = (float64x1_t *)alignAddr;
     data->v2dR = (float64x2_t *)alignAddr;

@@ -25,7 +25,6 @@
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_aarch64.h"
 #include "../cold_standby_aarch64.h"
-#include "../integral_aarch64.h"
 
 
 static void rbdColdStandbyStepV2dNeon(struct rbdColdStandbyData *data, unsigned int time);
@@ -64,8 +63,6 @@ HIDDEN void *rbdColdStandbyWorkerNeon(struct rbdColdStandbyData *data)
     while ((time + V2D) <= data->numTimes) {
         /* Prefetch for next iteration */
         prefetchRead(data->primaryReliability, 1, data->numTimes, time + (data->numCores * V2D));
-        prefetchRead(data->primaryFailureDensity, 1, data->numTimes, time + (data->numCores * V2D));
-        prefetchRead(data->standbyReliabilityRev, 1, data->numTimes, time + (data->numCores * V2D));
         prefetchWrite(data->output, 1, data->numTimes, time + (data->numCores * V2D));
         /* Compute reliability of Cold Stand-by RBD at current time instant */
         rbdColdStandbyStepV2dNeon(data, time);
@@ -110,7 +107,7 @@ static FUNCTION_TARGET("+simd") void rbdColdStandbyStepV2dNeon(struct rbdColdSta
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v2dPri = vld1q_f64(&data->primaryReliability[time]);
-    v2dTmp = rbdIntegralColdStandbyV2dNeon(data, time);
+    v2dTmp = vld1q_f64(&data->output[time]);
     v2dRes = vaddq_f64(v2dPri, v2dTmp);
 
     /* Cap the computed reliability and set it into output array */
@@ -145,7 +142,7 @@ static FUNCTION_TARGET("+simd") void rbdColdStandbyStepV1dNeon(struct rbdColdSta
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     v1dPri = vld1_f64(&data->primaryReliability[time]);
-    v1dTmp = rbdIntegralColdStandbyV1dNeon(data, time);
+    v1dTmp = vld1_f64(&data->output[time]);
     v1dRes = vadd_f64(v1dPri, v1dTmp);
 
     /* Cap the computed reliability and set it into output array */

@@ -4,6 +4,7 @@ C_SRCS += \
 ../source/aarch64/sve/bridge_aarch64_sve.c \
 ../source/aarch64/sve/cold_standby_aarch64_sve.c \
 ../source/aarch64/sve/failure_density_aarch64_sve.c \
+../source/aarch64/sve/fft_aarch64_sve.c \
 ../source/aarch64/sve/hot_standby_aarch64_sve.c \
 ../source/aarch64/sve/integral_aarch64_sve.c \
 ../source/aarch64/sve/koon_aarch64_sve.c \
@@ -17,6 +18,7 @@ C_DEPS += \
 ./source/aarch64/sve/bridge_aarch64_sve.d \
 ./source/aarch64/sve/cold_standby_aarch64_sve.d \
 ./source/aarch64/sve/failure_density_aarch64_sve.d \
+./source/aarch64/sve/fft_aarch64_sve.d \
 ./source/aarch64/sve/hot_standby_aarch64_sve.d \
 ./source/aarch64/sve/integral_aarch64_sve.d \
 ./source/aarch64/sve/koon_aarch64_sve.d \
@@ -30,6 +32,7 @@ OBJS_AR += \
 ./source/aarch64/sve/bridge_aarch64_sve.ar.o \
 ./source/aarch64/sve/cold_standby_aarch64_sve.ar.o \
 ./source/aarch64/sve/failure_density_aarch64_sve.ar.o \
+./source/aarch64/sve/fft_aarch64_sve.ar.o \
 ./source/aarch64/sve/hot_standby_aarch64_sve.ar.o \
 ./source/aarch64/sve/integral_aarch64_sve.ar.o \
 ./source/aarch64/sve/koon_aarch64_sve.ar.o \
@@ -43,6 +46,7 @@ OBJS_SO += \
 ./source/aarch64/sve/bridge_aarch64_sve.so.o \
 ./source/aarch64/sve/cold_standby_aarch64_sve.so.o \
 ./source/aarch64/sve/failure_density_aarch64_sve.so.o \
+./source/aarch64/sve/fft_aarch64_sve.so.o \
 ./source/aarch64/sve/hot_standby_aarch64_sve.so.o \
 ./source/aarch64/sve/integral_aarch64_sve.so.o \
 ./source/aarch64/sve/koon_aarch64_sve.so.o \

@@ -26,7 +26,6 @@
 #include "rbd_internal_riscv64_rvv.h"
 #include "../rbd_internal_riscv64.h"
 #include "../cold_standby_riscv64.h"
-#include "../integral_riscv64.h"
 
 
 static void rbdColdStandbyStepVNdRvv(struct rbdColdStandbyData *data, unsigned int time, unsigned long int vl);
@@ -75,8 +74,6 @@ HIDDEN FUNCTION_TARGET("arch=+v") void *rbdColdStandbyWorkerRvv(struct rbdColdSt
         vl = __riscv_vsetvl_e64m1(timeEnd - time);
         /* Prefetch for next iteration */
         prefetchRead(data->primaryReliability, 1, data->numTimes, time + vl);
-        prefetchRead(data->primaryFailureDensity, 1, data->numTimes, time + vl);
-        prefetchRead(data->standbyReliabilityRev, 1, data->numTimes, time + vl);
         prefetchWrite(data->output, 1, data->numTimes, time + vl);
         /* Compute reliability of Cold Stand-by RBD at current time instant */
         rbdColdStandbyStepVNdRvv(data, time, vl);
@@ -118,7 +115,7 @@ static FUNCTION_TARGET("arch=+v") void rbdColdStandbyStepVNdRvv(struct rbdColdSt
 
     /* Compute reliability of Cold Stand-by RBD at current time instant */
     vNdPri = __riscv_vle64_v_f64m1(&data->primaryReliability[time], vl);
-    vNdTmp = rbdIntegralColdStandbyVNdRvv(data, time, vl);
+    vNdTmp = __riscv_vle64_v_f64m1(&data->output[time], vl);
     vNdRes = __riscv_vfadd_vv_f64m1(vNdPri, vNdTmp, vl);
 
     /* Cap the computed reliability and set it into output array */

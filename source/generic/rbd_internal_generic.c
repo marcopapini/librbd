@@ -94,7 +94,7 @@ HIDDEN void prefetchWrite(double *reliability, unsigned char numComponents, unsi
  * Compute the number of cores in SMP system used to analyze RBD block
  *
  * Input:
- *      int numTimes
+ *      unsigned int numTimes
  *
  * Output:
  *      None
@@ -105,19 +105,20 @@ HIDDEN void prefetchWrite(double *reliability, unsigned char numComponents, unsi
  * Parameters:
  *      numTimes: total number of time instants
  *
- * Return (int):
+ * Return (unsigned int):
  *  Batch size
  */
-HIDDEN int computeNumCores(int numTimes)
+HIDDEN unsigned int computeNumCores(unsigned int numTimes)
 {
-    int numCores, batchSize;
+    unsigned int numCores;
+    unsigned int batchSize;
 
     /* Retrieve number of cores available in SMP system */
     numCores = getNumberOfCores();
     /* Compute batch size */
-    batchSize = maximum(ceilDivision(numTimes, numCores), MIN_BATCH_SIZE);
+    batchSize = (unsigned int)maximum(ceilDivision((int)numTimes, (int)numCores), MIN_BATCH_SIZE);
     /* Compute number of threads required */
-    numCores = ceilDivision(numTimes, batchSize);
+    numCores = (unsigned int)ceilDivision((int)numTimes, (int)batchSize);
     /* Return number of threads required */
     return numCores;
 }

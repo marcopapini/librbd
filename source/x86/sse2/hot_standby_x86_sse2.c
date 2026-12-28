@@ -25,7 +25,6 @@
 #if (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0)
 #include "../rbd_internal_x86.h"
 #include "../hot_standby_x86.h"
-#include "../integral_x86.h"
 
 
 static void rbdHotStandbyStepV2dSse2(struct rbdHotStandbyData *data, unsigned int time);
@@ -110,7 +109,7 @@ static FUNCTION_TARGET("sse2") void rbdHotStandbyStepV2dSse2(struct rbdHotStandb
     /* Compute reliability of Hot Stand-by RBD at current time instant */
     v2dPri = _mm_loadu_pd(&data->primaryReliability[time]);
     v2dTmp = _mm_loadu_pd(&data->standbyReliability[time]);
-    v2dRes = rbdIntegralHotStandbyV2dSse2(data, time);
+    v2dRes = _mm_loadu_pd(&data->output[time]);
     v2dRes = _mm_mul_pd(v2dRes, v2dTmp);
     v2dRes = _mm_add_pd(v2dRes, v2dPri);
 
@@ -147,7 +146,7 @@ static FUNCTION_TARGET("sse2") void rbdHotStandbyStepV1dSse2(struct rbdHotStandb
     /* Compute reliability of Hot Stand-by RBD at current time instant */
     v2dPri = _mm_load_sd(&data->primaryReliability[time]);
     v2dTmp = _mm_load_sd(&data->standbyReliability[time]);
-    v2dRes = rbdIntegralHotStandbyV1dSse2(data, time);
+    v2dRes = _mm_load_sd(&data->output[time]);
     v2dRes = _mm_mul_sd(v2dRes, v2dTmp);
     v2dRes = _mm_add_sd(v2dRes, v2dPri);
 

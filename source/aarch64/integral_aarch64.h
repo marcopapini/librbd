@@ -29,15 +29,17 @@
 
 #if defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0)
 /* Platform-specific functions for AArch64 NEON instruction set */
-float64x2_t rbdIntegralColdStandbyV2dNeon(struct rbdColdStandbyData *data, unsigned int time);
-float64x1_t rbdIntegralColdStandbyV1dNeon(struct rbdColdStandbyData *data, unsigned int time);
-float64x2_t rbdIntegralHotStandbyV2dNeon(struct rbdHotStandbyData *data, unsigned int time);
-float64x1_t rbdIntegralHotStandbyV1dNeon(struct rbdHotStandbyData *data, unsigned int time);
+int rbdIntegralPrepareV2dNeon(const struct rbdIntegralConfig *srcConfig, struct rbdIntegralWorkspace *ws, struct rbdIntegralPrepared *prepared);
+int rbdIntegralRangeV2dNeon(struct rbdIntegralData *data);
+int rbdIntegralApplyOffsetV2dNeon(const struct rbdIntegralData *data);
+int rbdIntegralFftV2dNeon(const struct rbdIntegralData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
 #if !defined(COMPILER_VS)
-svfloat64_t rbdIntegralColdStandbyVNdSve(svbool_t pg, struct rbdColdStandbyData *data, unsigned int time);
-svfloat64_t rbdIntegralHotStandbyVNdSve(svbool_t pg, struct rbdHotStandbyData *data, unsigned int time);
+int rbdIntegralPrepareVNdSve(const struct rbdIntegralConfig *srcConfig, struct rbdIntegralWorkspace *ws, struct rbdIntegralPrepared *prepared);
+int rbdIntegralRangeVNdSve(struct rbdIntegralData *data);
+int rbdIntegralApplyOffsetVNdSve(const struct rbdIntegralData *data);
+int rbdIntegralFftVNdSve(const struct rbdIntegralData *data);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 

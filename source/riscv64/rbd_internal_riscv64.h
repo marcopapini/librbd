@@ -61,10 +61,11 @@ struct rbdKooNGenericShannonRecursionData
  * Parameters:
  *      data: RBD KooN Recursive Data to be initialized
  */
-static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data) {
-    unsigned long long alignAddr;
+static inline ALWAYS_INLINE void initKooNRecursionData(struct rbdKooNGenericShannonRecursionData *data)
+{
+    uintptr_t alignAddr;
     RBD_MEMSET(data, 0, sizeof(struct rbdKooNGenericShannonRecursionData));
-    alignAddr = ((unsigned long long)(&data->buff) + sizeof(double) - 1) & ~(sizeof(double) - 1);
+    alignAddr = ((uintptr_t)(&data->buff) + sizeof(double) - 1U) & ~(uintptr_t)(sizeof(double) - 1U);
     data->s1dR = (double *)alignAddr;
 }
 

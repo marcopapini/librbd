@@ -62,10 +62,6 @@ HIDDEN void *rbdColdStandbyWorker(void *arg)
         return rbdColdStandbyWorkerAvx512f(data);
     }
 
-    if (amd64Fma3Supported()) {
-        return rbdColdStandbyWorkerFma3(data);
-    }
-
     if (amd64AvxSupported()) {
         return rbdColdStandbyWorkerAvx(data);
     }

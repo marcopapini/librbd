@@ -25,6 +25,7 @@
 #include "cold_standby.h"
 
 #include "failure_density.h"
+#include "integral.h"
 
 
 /**
@@ -67,56 +68,74 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
     struct rbdColdStandbyData *data;
     void *threadHandles;
     unsigned int numCores;
+    unsigned int idx;
 #else                                           /* Under single processor-single thread conditional compiling */
     struct rbdColdStandbyData data[1];
 #endif /* CPU_SMP */
-    unsigned int idx;
     int res;
     double *primaryFailureDensity;
-    double *standbyReliabilityRev;
+    const double *forwardFactors[2];
+    const double *convolvedFactors[1];
+    struct rbdIntegralConfig integralCfg;
 
     /* If N is different from RBD_COLD_STANDBY_COMPONENTS return -1 */
     if (numComponents != RBD_COLD_STANDBY_COMPONENTS) {
         return -1;
     }
 
+    /* Check validity of time difference between two consecutive time instants */
+    if (!(deltaT > 0.0)) {
+        return -1;
+    }
+
     res = 0;
 
-    /* Check validity of time difference between two consecutive time instants */
-    if (deltaT <= 0.0) {
+    /* Allocate array for Primary Failure Density, return -1 in case of allocation failure */
+    if (numTimes > (SIZE_MAX / sizeof(double))) {
         return -1;
     }
-
-    /* Allocate array for Primary Failure Density, return -1 in case of allocation failure */
     primaryFailureDensity = (double *)malloc(sizeof(double) * numTimes);
     if (primaryFailureDensity == NULL) {
-        return -1;
-    }
-
-    /* Allocate array for Reversed Stand-by Reliability, return -1 in case of allocation failure */
-    standbyReliabilityRev = (double *)malloc(sizeof(double) * numTimes);
-    if (standbyReliabilityRev == NULL) {
-        free(primaryFailureDensity);
         return -1;
     }
 
     /* Compute Failure Density of the Primary component */
     rbdFailureDensityWorker(&reliabilities[0], &primaryFailureDensity[0], numTimes, deltaT);
 
-    /* Compute Reversed Stand-by Reliability */
-    for (idx = 0; idx < numTimes; ++idx) {
-        standbyReliabilityRev[numTimes - idx - 1] = reliabilities[numTimes + idx];
+    /* Configure convolved integral: \int_0^t f_pri(\tau) * R_swi(\tau) * R_sec(t - \tau) d\tau */
+    forwardFactors[0] = primaryFailureDensity;
+    forwardFactors[1] = &reliabilities[numTimes * 2U];
+    convolvedFactors[0] = &reliabilities[numTimes];
+
+    RBD_MEMSET(&integralCfg, 0, sizeof(struct rbdIntegralConfig));
+    integralCfg.forwardFactors = forwardFactors;
+    integralCfg.numForward = 2U;
+    integralCfg.convolvedFactors = convolvedFactors;
+    integralCfg.numConvolved = 1U;
+    integralCfg.numTimes = numTimes;
+    integralCfg.deltaT = deltaT;
+    integralCfg.flags = 0U;
+
+    /* Compute integral directly in-place into output array (with SMP + SIMD) */
+    res = rbdIntegral(&integralCfg, output);
+
+    /* Free Primary Failure Density array (no longer needed after integral computation) */
+    free(primaryFailureDensity);
+
+    if (res != 0) {
+        return -1;
     }
 
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */
     /* Compute the number of used cores given the number of times */
     numCores = computeNumCores(numTimes);
+    if (numCores > (SIZE_MAX / sizeof(struct rbdColdStandbyData))) {
+        return -1;
+    }
 
     /* Allocate Cold Stand-by RBD data array, return -1 in case of allocation failure */
     data = (struct rbdColdStandbyData *)malloc(sizeof(struct rbdColdStandbyData) * numCores);
     if (data == NULL) {
-        free(primaryFailureDensity);
-        free(standbyReliabilityRev);
         return -1;
     }
 
@@ -125,8 +144,6 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
         /* Allocate Thread ID array, return -1 in case of allocation failure */
         threadHandles = allocateThreadHandles(numCores - 1);
         if (threadHandles == NULL) {
-            free(primaryFailureDensity);
-            free(standbyReliabilityRev);
             free(data);
             return -1;
         }
@@ -137,12 +154,8 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
             data[idx].batchIdx = idx;
             data[idx].numCores = numCores;
             data[idx].primaryReliability = &reliabilities[0];
-            data[idx].primaryFailureDensity = primaryFailureDensity;
-            data[idx].standbyReliabilityRev = standbyReliabilityRev;
-            data[idx].switchReliability = &reliabilities[numTimes * 2];
             data[idx].output = output;
             data[idx].numTimes = numTimes;
-            data[idx].deltaT = deltaT;
 
             /* Create the Cold Stand-by RBD Worker thread */
             if (createThread(threadHandles, idx - 1, &rbdColdStandbyWorker, &data[idx]) < 0) {
@@ -156,12 +169,8 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
             data[0].batchIdx = 0;
             data[0].numCores = numCores;
             data[0].primaryReliability = &reliabilities[0];
-            data[0].primaryFailureDensity = primaryFailureDensity;
-            data[0].standbyReliabilityRev = standbyReliabilityRev;
-            data[0].switchReliability = &reliabilities[numTimes * 2];
             data[0].output = output;
             data[0].numTimes = numTimes;
-            data[0].deltaT = deltaT;
 
             /* Directly invoke the Cold Stand-by RBD Worker */
             (void)rbdColdStandbyWorker(&data[0]);
@@ -180,12 +189,8 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
         data[0].batchIdx = 0;
         data[0].numCores = 1;
         data[0].primaryReliability = &reliabilities[0];
-        data[0].primaryFailureDensity = primaryFailureDensity;
-        data[0].standbyReliabilityRev = standbyReliabilityRev;
-        data[0].switchReliability = &reliabilities[numTimes * 2];
         data[0].output = output;
         data[0].numTimes = numTimes;
-        data[0].deltaT = deltaT;
 
         /* Directly invoke the Cold Stand-by RBD Worker */
         (void)rbdColdStandbyWorker(&data[0]);
@@ -195,10 +200,6 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
     /* Free Parallel RBD data array */
     free(data);
 #endif /* CPU_SMP */
-
-    /* Free Primary Failure Density and Reversed Stand-by Reliability arrays */
-    free(primaryFailureDensity);
-    free(standbyReliabilityRev);
 
     return res;
 }
