@@ -81,13 +81,14 @@ EXTERN int rbdPand(double *reliabilities, double *output, unsigned char numCompo
     struct rbdUnreliabilityData unrelData;
 
     /* Validate input parameters */
-    if ((numComponents == 0U) || (numTimes == 0U) || !(deltaT > 0.0)) {
+    if ((numComponents == 0U) || (numTimes > (SIZE_MAX / sizeof(double))) ||
+        !(deltaT > 0.0)) {
         return -1;
     }
 
-    /* Check allocation size overflow */
-    if (numTimes > (SIZE_MAX / sizeof(double))) {
-        return -1;
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
     }
 
     /* Allocate temporary buffers for component PDF and ping-pong unreliability */

@@ -31,6 +31,8 @@ extern "C" {
 #define RBD_BRIDGE_COMPONENTS       5       /* Number of components in Bridge RBD block */
 #define RBD_HOT_STANDBY_COMPONENTS  3       /* Number of components in Hot Stand-by RBD block */
 #define RBD_COLD_STANDBY_COMPONENTS 3       /* Number of components in Cold Stand-by RBD block */
+#define RBD_FDEP_COMPONENTS         2       /* Number of components in F-DEP RBD block */
+#define RBD_PDEP_COMPONENTS         2       /* Number of components in P-DEP RBD block */
 
 
 /* Declare extern symbols */
@@ -410,6 +412,74 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
 EXTERN int rbdPand(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes, double deltaT);
 
 /**
+ * rbdFdep
+ *
+ * Compute reliability of a Functional Dependency (F-DEP) RBD system
+ *
+ * Input:
+ *      double *reliabilities
+ *      unsigned char numComponents
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a Functional Dependency (F-DEP) RBD system
+ *
+ * Parameters:
+ *      reliabilities: this matrix contains the input reliabilities of all components
+ *                      at the provided time instants. The matrix shall be provided as
+ *                      a NxT one, where N is the number of components of F-DEP RBD
+ *                      system and T is the number of time instants. The first component
+ *                      identifies the trigger, the second one is the dependent
+ *      output: this array contains the reliabilities of F-DEP RBD system computed at
+ *                      the provided time instants
+ *      numComponents: number of components in F-DEP RBD system (N). The number of
+ *                      components in a F-DEP RBD block must be equal to 2
+ *      numTimes: number of time instants over which F-DEP RBD shall be computed (T)
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdFdep(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes);
+
+/**
+ * rbdPdep
+ *
+ * Compute reliability of a Probabilistic Dependency (P-DEP) RBD system
+ *
+ * Input:
+ *      double *reliabilities
+ *      unsigned char numComponents
+ *      unsigned int numTimes
+ *      double prob
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a Probabilistic Dependency (P-DEP) RBD system
+ *
+ * Parameters:
+ *      reliabilities: this matrix contains the input reliabilities of all components
+ *                      at the provided time instants. The matrix shall be provided as
+ *                      a NxT one, where N is the number of components of P-DEP RBD
+ *                      system and T is the number of time instants. The first component
+ *                      identifies the trigger, the second one is the dependent
+ *      output: this array contains the reliabilities of P-DEP RBD system computed at
+ *                      the provided time instants
+ *      numComponents: number of components in P-DEP RBD system (N). The number of
+ *                      components in a P-DEP RBD block must be equal to 2
+ *      numTimes: number of time instants over which P-DEP RBD shall be computed (T)
+ *      prob: failure propagation probability in [0.0, 1.0]
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdPdep(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes, double prob);
+
+/**
  * rbdUnreliability
  *
  * Compute unreliability given the RBD reliability curve
@@ -466,6 +536,66 @@ EXTERN int rbdUnreliability(double *reliability, double *unreliability, unsigned
  *  0 in case of successful computation, < 0 otherwise
  */
 EXTERN int rbdReliabilitySum(double *r1, double *r2, double *output, unsigned int numTimes);
+
+/**
+ * rbdReliabilityMul
+ *
+ * Compute the product of two reliability curves
+ *
+ * Input:
+ *      double *r1
+ *      double *r2
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the pointwise product of the two provided reliability curves over time
+ *
+ * Parameters:
+ *      r1: this array contains the first input reliability curve at the provided
+ *                      time instants
+ *      r2: this array contains the second input reliability curve at the provided
+ *                      time instants
+ *      output: this array is filled with the product of the reliability curves at the
+ *                      provided time instants
+ *      numTimes: number of time instants over which reliability curve shall be computed (T)
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdReliabilityMul(double *r1, double *r2, double *output, unsigned int numTimes);
+
+/**
+ * rbdReliabilityScale
+ *
+ * Scale a reliability curve by a constant factor
+ *
+ * Input:
+ *      double *reliability
+ *      double factor
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function multiplies the provided reliability curve by a constant scalar factor
+ *  over time, capping the output in [0.0, 1.0]
+ *
+ * Parameters:
+ *      reliability: this array contains the input reliability curve at the provided
+ *                      time instants
+ *      factor: constant scaling factor
+ *      output: this array is filled with the scaled reliability curve at the
+ *                      provided time instants
+ *      numTimes: number of time instants over which reliability curve shall be computed (T)
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdReliabilityScale(double *reliability, double factor, double *output, unsigned int numTimes);
 
 
 #ifdef  __cplusplus

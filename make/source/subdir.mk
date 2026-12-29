@@ -8,6 +8,7 @@ C_SRCS += \
 ../source/koon.c \
 ../source/pand.c \
 ../source/parallel.c \
+../source/pdep.c \
 ../source/reliability.c \
 ../source/series.c 
 
@@ -20,6 +21,7 @@ C_DEPS += \
 ./source/koon.d \
 ./source/pand.d \
 ./source/parallel.d \
+./source/pdep.d \
 ./source/reliability.d \
 ./source/series.d 
 
@@ -32,6 +34,7 @@ OBJS_AR += \
 ./source/koon.ar.o \
 ./source/pand.ar.o \
 ./source/parallel.ar.o \
+./source/pdep.ar.o \
 ./source/reliability.ar.o \
 ./source/series.ar.o 
 
@@ -44,6 +47,7 @@ OBJS_SO += \
 ./source/koon.so.o \
 ./source/pand.so.o \
 ./source/parallel.so.o \
+./source/pdep.so.o \
 ./source/reliability.so.o \
 ./source/series.so.o 
 

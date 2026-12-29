@@ -31,11 +31,15 @@
 /* Platform-specific functions for AArch64 NEON instruction set */
 int rbdUnreliabilityWorkerNeon(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerNeon(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerNeon(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerNeon(struct rbdReliabilityScaleData *data);
 
 /* Platform-specific functions for AArch64 SVE instruction set */
 #if !defined(COMPILER_VS)
 int rbdUnreliabilityWorkerSve(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerSve(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerSve(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerSve(struct rbdReliabilityScaleData *data);
 #endif /* !defined(COMPILER_VS) */
 #endif /* defined(ARCH_AARCH64) && (CPU_ENABLE_SIMD != 0) */
 

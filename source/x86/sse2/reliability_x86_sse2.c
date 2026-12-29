@@ -135,5 +135,117 @@ HIDDEN FUNCTION_TARGET("sse2") int rbdReliabilitySumWorkerSse2(struct rbdReliabi
     return 0;
 }
 
+/**
+ * rbdReliabilityMulWorkerSse2
+ *
+ * Reliability Mul RBD Worker function with x86 SSE2 instruction set
+ *
+ * Input:
+ *      struct rbdReliabilityData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Mul RBD Worker exploiting x86 SSE2 instruction set.
+ *  It is responsible to compute the pointwise product of the given reliability curves
+ *
+ * Parameters:
+ *      data: Reliability RBD data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN FUNCTION_TARGET("sse2") int rbdReliabilityMulWorkerSse2(struct rbdReliabilityData *data)
+{
+    unsigned int time;
+    __m128d v2dRes;
+    __m128d v2dTmp;
+
+    /* Retrieve first time instant to be processed by worker */
+    time = 0U;
+
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    while ((time + V2D) <= data->numTimes) {
+        /* Prefetch for next iteration */
+        prefetchRead(data->r1, 1U, data->numTimes, time + V2D);
+        prefetchRead(data->r2, 1U, data->numTimes, time + V2D);
+        prefetchWrite(data->output, 1U, data->numTimes, time + V2D);
+        /* Compute reliability product at current time instant */
+        v2dRes = _mm_loadu_pd(&data->r1[time]);
+        v2dTmp = _mm_loadu_pd(&data->r2[time]);
+        v2dRes = _mm_mul_pd(v2dRes, v2dTmp);
+        _mm_storeu_pd(&data->output[time], capReliabilityV2dSse2(v2dRes));
+        /* Increment current time instant */
+        time += V2D;
+    }
+    /* Is 1 time instant remaining? */
+    if (time < data->numTimes) {
+        /* Compute reliability product at current time instant */
+        v2dRes = _mm_load_sd(&data->r1[time]);
+        v2dTmp = _mm_load_sd(&data->r2[time]);
+        v2dRes = _mm_mul_sd(v2dRes, v2dTmp);
+        _mm_store_sd(&data->output[time], capReliabilityV2dSse2(v2dRes));
+    }
+
+    return 0;
+}
+
+/**
+ * rbdReliabilityScaleWorkerSse2
+ *
+ * Reliability Scale RBD Worker function with x86 SSE2 instruction set
+ *
+ * Input:
+ *      struct rbdReliabilityScaleData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Scale RBD Worker exploiting x86 SSE2 instruction set.
+ *  It is responsible to scale the given reliability curve by a constant factor
+ *
+ * Parameters:
+ *      data: Reliability Scale RBD data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN FUNCTION_TARGET("sse2") int rbdReliabilityScaleWorkerSse2(struct rbdReliabilityScaleData *data)
+{
+    unsigned int time;
+    __m128d v2dFactor;
+    __m128d v2dRes;
+
+    /* Broadcast constant scaling factor */
+    v2dFactor = _mm_load1_pd(&data->factor);
+
+    /* Retrieve first time instant to be processed by worker */
+    time = 0U;
+
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    while ((time + V2D) <= data->numTimes) {
+        /* Prefetch for next iteration */
+        prefetchRead(data->reliability, 1U, data->numTimes, time + V2D);
+        prefetchWrite(data->output, 1U, data->numTimes, time + V2D);
+        /* Compute scaled reliability at current time instant */
+        v2dRes = _mm_loadu_pd(&data->reliability[time]);
+        v2dRes = _mm_mul_pd(v2dRes, v2dFactor);
+        _mm_storeu_pd(&data->output[time], capReliabilityV2dSse2(v2dRes));
+        /* Increment current time instant */
+        time += V2D;
+    }
+    /* Is 1 time instant remaining? */
+    if (time < data->numTimes) {
+        /* Compute scaled reliability at current time instant */
+        v2dRes = _mm_load_sd(&data->reliability[time]);
+        v2dRes = _mm_mul_sd(v2dRes, v2dFactor);
+        _mm_store_sd(&data->output[time], capReliabilityV2dSse2(v2dRes));
+    }
+
+    return 0;
+}
+
 
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */

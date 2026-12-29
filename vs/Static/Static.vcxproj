@@ -90,6 +90,7 @@
     <ClInclude Include="..\..\source\os\os.h" />
     <ClInclude Include="..\..\source\pand.h" />
     <ClInclude Include="..\..\source\parallel.h" />
+    <ClInclude Include="..\..\source\pdep.h" />
     <ClInclude Include="..\..\source\power8\bdd_power8.h" />
     <ClInclude Include="..\..\source\power8\bridge_power8.h" />
     <ClInclude Include="..\..\source\power8\cold_standby_power8.h" />
@@ -986,6 +987,7 @@
     <ClCompile Include="..\..\source\os\windows.c" />
     <ClCompile Include="..\..\source\pand.c" />
     <ClCompile Include="..\..\source\parallel.c" />
+    <ClCompile Include="..\..\source\pdep.c" />
     <ClCompile Include="..\..\source\power8\bdd_power8.c" />
     <ClCompile Include="..\..\source\power8\bridge_power8.c" />
     <ClCompile Include="..\..\source\power8\cold_standby_power8.c" />

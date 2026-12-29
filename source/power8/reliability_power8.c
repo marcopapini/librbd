@@ -90,5 +90,67 @@ HIDDEN int rbdReliabilitySumWorker(void *arg)
     return rbdReliabilitySumWorkerVsx(data);
 }
 
+/**
+ * rbdReliabilityMulWorker
+ *
+ * Reliability Mul RBD Worker function with POWER8 platform-specific instruction sets
+ *
+ * Input:
+ *      void *arg
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Mul RBD Worker exploiting POWER8 platform-specific instruction sets.
+ *  It is responsible to compute the pointwise product of the given reliability curves
+ *
+ * Parameters:
+ *      arg: this parameter shall be the pointer to a Reliability RBD data provided as a void *
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityMulWorker(void *arg)
+{
+    struct rbdReliabilityData *data;
+
+    /* Retrieve Reliability RBD data */
+    data = (struct rbdReliabilityData *)arg;
+
+    return rbdReliabilityMulWorkerVsx(data);
+}
+
+/**
+ * rbdReliabilityScaleWorker
+ *
+ * Reliability Scale RBD Worker function with POWER8 platform-specific instruction sets
+ *
+ * Input:
+ *      void *arg
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Scale RBD Worker exploiting POWER8 platform-specific instruction sets.
+ *  It is responsible to scale the given reliability curve by a constant factor
+ *
+ * Parameters:
+ *      arg: this parameter shall be the pointer to a Reliability Scale RBD data provided as a void *
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityScaleWorker(void *arg)
+{
+    struct rbdReliabilityScaleData *data;
+
+    /* Retrieve Reliability Scale RBD data */
+    data = (struct rbdReliabilityScaleData *)arg;
+
+    return rbdReliabilityScaleWorkerVsx(data);
+}
+
 
 #endif /* defined(ARCH_POWER8) && CPU_ENABLE_SIMD != 0 */

@@ -32,6 +32,8 @@
 #define TEST_HOT_STANDBY
 #define TEST_COLD_STANDBY
 #define TEST_PAND
+#define TEST_FDEP
+#define TEST_PDEP
 
 #if defined(TEST_KOON_COMPARE)
 #define KOON_COMPARISON_N       20
@@ -104,8 +106,20 @@ static const rbdDim rbdStandbyTests[] = {
 };
 #endif
 
+#if defined(TEST_FDEP) || defined(TEST_PDEP)
+static const rbdDim rbdPdepTests[] = {
+        {2, 1}, {2, 2}, {2, 3}, {2, 4}, {2, 7}, {2, 10},
+        {2, 1000}, {2, 1607}, {2, 5000}, {2, 10000}, {2, 20000}, {2, 50000},
+        {2, 50001}, {2, 50002}, {2, 50003}, {2, 100000}, {2, 200000},
+};
+#endif
+
 #if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY) || defined(TEST_PAND)
 #define DELTA_T                 1.0
+#endif
+
+#if defined(TEST_PDEP)
+#define PDEP_PROB               0.5
 #endif
 
 
@@ -177,6 +191,9 @@ static const double lambda[] = {
 #if defined(TEST_HOT_STANDBY) || defined(TEST_COLD_STANDBY)
 #define NUM_STANDBY_EXPERIMENTS         ((sizeof(rbdStandbyTests) / sizeof(rbdDim)))
 #endif
+#if defined(TEST_FDEP) || defined(TEST_PDEP)
+#define NUM_PDEP_EXPERIMENTS            ((sizeof(rbdPdepTests) / sizeof(rbdDim)))
+#endif
 
 #if defined(TEST_SERIES)
 static resultExperiment resultSeriesGeneric[NUM_EXPERIMENTS];
@@ -206,6 +223,12 @@ static resultExperiment resultColdStandbyGeneric[NUM_STANDBY_EXPERIMENTS];
 #endif
 #if defined(TEST_PAND)
 static resultExperiment resultPandGeneric[NUM_EXPERIMENTS];
+#endif
+#if defined(TEST_FDEP)
+static resultExperiment resultFdepGeneric[NUM_PDEP_EXPERIMENTS];
+#endif
+#if defined(TEST_PDEP)
+static resultExperiment resultPdepGeneric[NUM_PDEP_EXPERIMENTS];
 #endif
 
 
@@ -1050,6 +1073,78 @@ int main(int argc, char **argv)
     }
 #endif
 
+#if defined(TEST_FDEP)
+    for (ii = 0; ii < NUM_PDEP_EXPERIMENTS; ++ii) {
+        relMat = (double *)malloc(sizeof(double) * rbdPdepTests[ii].numComponents * rbdPdepTests[ii].numTimes);
+        output = (double *)malloc(sizeof(double) * rbdPdepTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdPdepTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdPdepTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdPdepTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+
+        resultFdepGeneric[ii].rbdDim = rbdPdepTests[ii];
+
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("F-DEP experiment %d (%d/%lu) - Times %d\n", jj+1, ii+1, (unsigned long)NUM_PDEP_EXPERIMENTS, rbdPdepTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdFdep(&relMat[0], output, RBD_FDEP_COMPONENTS, rbdPdepTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_fdep_gen_%dx%d.txt", rbdPdepTests[ii].numComponents, rbdPdepTests[ii].numTimes);
+                printLog(filename, output, rbdPdepTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultFdepGeneric[ii].time[jj] = diff;
+        }
+
+        sortTimes(&resultFdepGeneric[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultFdepGeneric[ii].time[0], NUM_RUNS, &resultFdepGeneric[ii].medianTime);
+        resultFdepGeneric[ii].minTime = resultFdepGeneric[ii].time[0];
+        resultFdepGeneric[ii].maxTime = resultFdepGeneric[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(output);
+    }
+#endif
+
+#if defined(TEST_PDEP)
+    for (ii = 0; ii < NUM_PDEP_EXPERIMENTS; ++ii) {
+        relMat = (double *)malloc(sizeof(double) * rbdPdepTests[ii].numComponents * rbdPdepTests[ii].numTimes);
+        output = (double *)malloc(sizeof(double) * rbdPdepTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdPdepTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdPdepTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdPdepTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+
+        resultPdepGeneric[ii].rbdDim = rbdPdepTests[ii];
+
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("P-DEP experiment %d (%d/%lu) - Times %d\n", jj+1, ii+1, (unsigned long)NUM_PDEP_EXPERIMENTS, rbdPdepTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdPdep(&relMat[0], output, RBD_PDEP_COMPONENTS, rbdPdepTests[ii].numTimes, PDEP_PROB);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_pdep_gen_%dx%d.txt", rbdPdepTests[ii].numComponents, rbdPdepTests[ii].numTimes);
+                printLog(filename, output, rbdPdepTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultPdepGeneric[ii].time[jj] = diff;
+        }
+
+        sortTimes(&resultPdepGeneric[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultPdepGeneric[ii].time[0], NUM_RUNS, &resultPdepGeneric[ii].medianTime);
+        resultPdepGeneric[ii].minTime = resultPdepGeneric[ii].time[0];
+        resultPdepGeneric[ii].maxTime = resultPdepGeneric[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(output);
+    }
+#endif
+
 #if defined(TEST_SERIES)
     pFile = fopen("log_series_generic.txt", "w");
     fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
@@ -1194,6 +1289,30 @@ int main(int argc, char **argv)
         fprintf(pFile, "%ld.%06ld, ", (long)resultPandGeneric[ii].minTime.tv_sec, (resultPandGeneric[ii].minTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld, ", (long)resultPandGeneric[ii].maxTime.tv_sec, (resultPandGeneric[ii].maxTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld\n", (long)resultPandGeneric[ii].medianTime.tv_sec, (resultPandGeneric[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+#endif
+
+#if defined(TEST_FDEP)
+    pFile = fopen("log_fdep_generic.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_PDEP_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultFdepGeneric[ii].rbdDim.numComponents, resultFdepGeneric[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultFdepGeneric[ii].minTime.tv_sec, (resultFdepGeneric[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultFdepGeneric[ii].maxTime.tv_sec, (resultFdepGeneric[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultFdepGeneric[ii].medianTime.tv_sec, (resultFdepGeneric[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+#endif
+
+#if defined(TEST_PDEP)
+    pFile = fopen("log_pdep_generic.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_PDEP_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultPdepGeneric[ii].rbdDim.numComponents, resultPdepGeneric[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultPdepGeneric[ii].minTime.tv_sec, (resultPdepGeneric[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultPdepGeneric[ii].maxTime.tv_sec, (resultPdepGeneric[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultPdepGeneric[ii].medianTime.tv_sec, (resultPdepGeneric[ii].medianTime.tv_nsec / 1000));
     }
     fclose(pFile);
 #endif

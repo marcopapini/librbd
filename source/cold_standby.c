@@ -88,6 +88,11 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
         return -1;
     }
 
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
     res = 0;
 
     /* Allocate array for Primary Failure Density, return -1 in case of allocation failure */

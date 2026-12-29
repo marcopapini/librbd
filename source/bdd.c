@@ -500,6 +500,11 @@ EXTERN int rbdBdd(struct bdd *bdd, double *output, unsigned int numTimes)
     numCores = computeNumCores(numTimes);
 #endif /* CPU_SMP */
 
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
     res = 0;
 
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */

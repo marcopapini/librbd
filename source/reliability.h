@@ -47,14 +47,29 @@ struct rbdReliabilityData
     unsigned int numTimes;              /* Number of time instants to compute T */
 };
 
+/**
+ * Data used during RBD Reliability scale computation
+ */
+struct rbdReliabilityScaleData
+{
+    double *reliability;                /* Reliability array to be scaled */
+    double factor;                      /* Constant scaling factor */
+    double *output;                     /* Array of computed reliability */
+    unsigned int numTimes;              /* Number of time instants to compute T */
+};
+
 
 /* Platform-generic and platform-specific functions */
 int rbdUnreliabilityWorker(void *arg);
 int rbdReliabilitySumWorker(void *arg);
+int rbdReliabilityMulWorker(void *arg);
+int rbdReliabilityScaleWorker(void *arg);
 
 /* Platform-generic functions */
 int rbdUnreliabilityWorkerNoarch(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerNoarch(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerNoarch(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerNoarch(struct rbdReliabilityScaleData *data);
 
 
 #endif /* RELIABILITY_H_ */

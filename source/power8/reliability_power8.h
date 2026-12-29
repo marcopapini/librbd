@@ -31,6 +31,8 @@
 /* Platform-specific functions for POWER8 VSX instruction set */
 int rbdUnreliabilityWorkerVsx(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerVsx(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerVsx(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerVsx(struct rbdReliabilityScaleData *data);
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */
 
 

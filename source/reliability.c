@@ -55,6 +55,11 @@ EXTERN int rbdUnreliability(double *reliability, double *unreliability, unsigned
 {
     struct rbdUnreliabilityData data;
 
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
     /* Prepare Unreliability RBD data structure */
     data.reliability = reliability;
     data.unreliability = unreliability;
@@ -96,6 +101,11 @@ EXTERN int rbdReliabilitySum(double *r1, double *r2, double *output, unsigned in
 {
     struct rbdReliabilityData data;
 
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
     /* Prepare Reliability RBD data structure */
     data.r1 = r1;
     data.r2 = r2;
@@ -104,4 +114,103 @@ EXTERN int rbdReliabilitySum(double *r1, double *r2, double *output, unsigned in
 
     /* Invoke the Reliability Sum RBD Worker */
     return rbdReliabilitySumWorker(&data);
+}
+
+/**
+ * rbdReliabilityMul
+ *
+ * Compute the product of two reliability curves
+ *
+ * Input:
+ *      double *r1
+ *      double *r2
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the pointwise product of the two provided reliability curves over time
+ *
+ * Parameters:
+ *      r1: this array contains the first input reliability curve at the provided
+ *                      time instants
+ *      r2: this array contains the second input reliability curve at the provided
+ *                      time instants
+ *      output: this array is filled with the product of the reliability curves at the
+ *                      provided time instants
+ *      numTimes: number of time instants over which reliability curve shall be computed (T)
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdReliabilityMul(double *r1, double *r2, double *output, unsigned int numTimes)
+{
+    struct rbdReliabilityData data;
+
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
+    /* Prepare Reliability RBD data structure */
+    data.r1 = r1;
+    data.r2 = r2;
+    data.output = output;
+    data.numTimes = numTimes;
+
+    /* Invoke the Reliability Mul RBD Worker */
+    return rbdReliabilityMulWorker(&data);
+}
+
+/**
+ * rbdReliabilityScale
+ *
+ * Scale a reliability curve by a constant factor
+ *
+ * Input:
+ *      double *reliability
+ *      double factor
+ *      unsigned int numTimes
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function multiplies the provided reliability curve by a constant scalar factor
+ *  over time, capping the output in [0.0, 1.0]
+ *
+ * Parameters:
+ *      reliability: this array contains the input reliability curve at the provided
+ *                      time instants
+ *      factor: constant scaling factor
+ *      output: this array is filled with the scaled reliability curve at the
+ *                      provided time instants
+ *      numTimes: number of time instants over which reliability curve shall be computed (T)
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdReliabilityScale(double *reliability, double factor, double *output, unsigned int numTimes)
+{
+    struct rbdReliabilityScaleData data;
+
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
+    /* Check validity of input parameters */
+    if (!((factor >= 0.0) && (factor <= 1.0))) {
+        return -1;
+    }
+
+    /* Prepare Reliability Scale RBD data structure */
+    data.reliability = reliability;
+    data.factor = factor;
+    data.output = output;
+    data.numTimes = numTimes;
+
+    /* Invoke the Reliability Scale RBD Worker */
+    return rbdReliabilityScaleWorker(&data);
 }

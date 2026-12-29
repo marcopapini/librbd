@@ -87,6 +87,68 @@ HIDDEN int rbdReliabilitySumWorker(void *arg)
 
     return rbdReliabilitySumWorkerNoarch(data);
 }
+
+/**
+ * rbdReliabilityMulWorker
+ *
+ * Reliability Mul RBD Worker function
+ *
+ * Input:
+ *      void *arg
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Mul RBD Worker.
+ *  It is responsible to compute the pointwise product of the given reliability curves
+ *
+ * Parameters:
+ *      arg: this parameter shall be the pointer to a Reliability RBD data provided as a void *
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityMulWorker(void *arg)
+{
+    struct rbdReliabilityData *data;
+
+    /* Retrieve Reliability RBD data */
+    data = (struct rbdReliabilityData *)arg;
+
+    return rbdReliabilityMulWorkerNoarch(data);
+}
+
+/**
+ * rbdReliabilityScaleWorker
+ *
+ * Reliability Scale RBD Worker function
+ *
+ * Input:
+ *      void *arg
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Scale RBD Worker.
+ *  It is responsible to scale the given reliability curve by a constant factor
+ *
+ * Parameters:
+ *      arg: this parameter shall be the pointer to a Reliability Scale RBD data provided as a void *
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityScaleWorker(void *arg)
+{
+    struct rbdReliabilityScaleData *data;
+
+    /* Retrieve Reliability Scale RBD data */
+    data = (struct rbdReliabilityScaleData *)arg;
+
+    return rbdReliabilityScaleWorkerNoarch(data);
+}
 #endif /* defined(ARCH_UNKNOWN) || CPU_ENABLE_SIMD == 0 */
 
 /**
@@ -155,6 +217,78 @@ HIDDEN int rbdReliabilitySumWorkerNoarch(struct rbdReliabilityData *data)
     for (time = 0; time < data->numTimes; ++time) {
         /* Compute reliability sum at current time instant */
         s1dRes = data->r1[time] + data->r2[time];
+        data->output[time] = capReliabilityS1d(s1dRes);
+    }
+
+    return 0;
+}
+
+/**
+ * rbdReliabilityMulWorkerNoarch
+ *
+ * Reliability Mul RBD Worker function with platform-independent instruction sets
+ *
+ * Input:
+ *      struct rbdReliabilityData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Mul RBD Worker with platform-independent instruction sets.
+ *  It is responsible to compute the pointwise product of the given reliability curves
+ *
+ * Parameters:
+ *      data: Reliability RBD data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityMulWorkerNoarch(struct rbdReliabilityData *data)
+{
+    unsigned int time;
+    double s1dRes;
+
+    /* For each time instant to be processed... */
+    for (time = 0U; time < data->numTimes; ++time) {
+        /* Compute reliability product at current time instant */
+        s1dRes = data->r1[time] * data->r2[time];
+        data->output[time] = capReliabilityS1d(s1dRes);
+    }
+
+    return 0;
+}
+
+/**
+ * rbdReliabilityScaleWorkerNoarch
+ *
+ * Reliability Scale RBD Worker function with platform-independent instruction sets
+ *
+ * Input:
+ *      struct rbdReliabilityScaleData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Scale RBD Worker with platform-independent instruction sets.
+ *  It is responsible to scale the given reliability curve by a constant factor
+ *
+ * Parameters:
+ *      data: Reliability Scale RBD data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityScaleWorkerNoarch(struct rbdReliabilityScaleData *data)
+{
+    unsigned int time;
+    double s1dRes;
+
+    /* For each time instant to be processed... */
+    for (time = 0U; time < data->numTimes; ++time) {
+        /* Compute scaled reliability at current time instant */
+        s1dRes = data->reliability[time] * data->factor;
         data->output[time] = capReliabilityS1d(s1dRes);
     }
 

@@ -118,7 +118,7 @@ struct rbdIntegralData
  */
 static inline ALWAYS_INLINE int rbdIntegralValidateConfig(const struct rbdIntegralConfig *config)
 {
-    if ((config->numTimes == 0U) || !(config->deltaT > 0.0)) {
+    if (!(config->deltaT > 0.0)) {
         return -1;
     }
     return 0;

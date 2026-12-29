@@ -31,6 +31,8 @@
 /* Platform-specific functions for x86 SSE2 instruction set */
 int rbdUnreliabilityWorkerSse2(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerSse2(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerSse2(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerSse2(struct rbdReliabilityScaleData *data);
 #endif /* (defined(ARCH_X86) || defined(ARCH_AMD64)) && (CPU_ENABLE_SIMD != 0) */
 
 

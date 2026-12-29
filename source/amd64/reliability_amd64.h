@@ -31,10 +31,14 @@
 /* Platform-specific functions for amd64 AVX instruction set */
 int rbdUnreliabilityWorkerAvx(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerAvx(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerAvx(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerAvx(struct rbdReliabilityScaleData *data);
 
 /* Platform-specific functions for amd64 AVX512F instruction set */
 int rbdUnreliabilityWorkerAvx512f(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerAvx512f(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerAvx512f(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerAvx512f(struct rbdReliabilityScaleData *data);
 #endif /* defined(ARCH_AMD64) && (CPU_ENABLE_SIMD != 0) */
 
 

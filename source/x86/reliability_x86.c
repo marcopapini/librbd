@@ -98,5 +98,75 @@ HIDDEN int rbdReliabilitySumWorker(void *arg)
     return rbdReliabilitySumWorkerNoarch(data);
 }
 
+/**
+ * rbdReliabilityMulWorker
+ *
+ * Reliability Mul RBD Worker function with x86 platform-specific instruction sets
+ *
+ * Input:
+ *      void *arg
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Mul RBD Worker exploiting x86 platform-specific instruction sets.
+ *  It is responsible to compute the pointwise product of the given reliability curves
+ *
+ * Parameters:
+ *      arg: this parameter shall be the pointer to a Reliability RBD data provided as a void *
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityMulWorker(void *arg)
+{
+    struct rbdReliabilityData *data;
+
+    /* Retrieve Reliability RBD data */
+    data = (struct rbdReliabilityData *)arg;
+
+    if (x86Sse2Supported()) {
+        return rbdReliabilityMulWorkerSse2(data);
+    }
+
+    return rbdReliabilityMulWorkerNoarch(data);
+}
+
+/**
+ * rbdReliabilityScaleWorker
+ *
+ * Reliability Scale RBD Worker function with x86 platform-specific instruction sets
+ *
+ * Input:
+ *      void *arg
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Scale RBD Worker exploiting x86 platform-specific instruction sets.
+ *  It is responsible to scale the given reliability curve by a constant factor
+ *
+ * Parameters:
+ *      arg: this parameter shall be the pointer to a Reliability Scale RBD data provided as a void *
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN int rbdReliabilityScaleWorker(void *arg)
+{
+    struct rbdReliabilityScaleData *data;
+
+    /* Retrieve Reliability Scale RBD data */
+    data = (struct rbdReliabilityScaleData *)arg;
+
+    if (x86Sse2Supported()) {
+        return rbdReliabilityScaleWorkerSse2(data);
+    }
+
+    return rbdReliabilityScaleWorkerNoarch(data);
+}
+
 
 #endif /* defined(ARCH_X86) && CPU_ENABLE_SIMD != 0 */

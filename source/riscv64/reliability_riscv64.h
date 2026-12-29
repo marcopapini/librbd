@@ -31,6 +31,8 @@
 /* Platform-specific functions for RISC-V 64bit RVV instruction set */
 int rbdUnreliabilityWorkerRvv(struct rbdUnreliabilityData *data);
 int rbdReliabilitySumWorkerRvv(struct rbdReliabilityData *data);
+int rbdReliabilityMulWorkerRvv(struct rbdReliabilityData *data);
+int rbdReliabilityScaleWorkerRvv(struct rbdReliabilityScaleData *data);
 #endif /* defined(ARCH_RISCV64) && (CPU_ENABLE_SIMD != 0) */
 
 

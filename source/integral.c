@@ -320,6 +320,11 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
         return -1;
     }
 
+    /* Early return if T is equal to 0 */
+    if (config->numTimes == 0U) {
+        return 0;
+    }
+
     res = 0;
     localWsInitialized = 0U;
 

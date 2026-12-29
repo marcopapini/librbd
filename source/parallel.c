@@ -143,6 +143,11 @@ static int rbdParallelInternal(double *reliabilities, double *output, unsigned c
         return -1;
     }
 
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
     res = 0;
 
 #if CPU_SMP != 0                                /* Under SMP conditional compiling */

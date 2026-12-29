@@ -355,6 +355,11 @@ EXTERN int rbdKooNGeneric(double *reliabilities, double *output, unsigned char n
 {
     struct rbdKooNFillData fillData;
 
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
     /* If K is greater than N fill output array with all zeroes and return 0 */
     if (minComponents > numComponents) {
         /* Prepare fill Output data structure */
@@ -435,14 +440,9 @@ EXTERN int rbdKooNIdentical(double *reliabilities, double *output, unsigned char
     unsigned char bComputeUnreliability;
     struct rbdKooNFillData fillData;
 
-    /* If K is 1 then it is a Parallel block */
-    if (minComponents == 1) {
-        return rbdParallelIdentical(reliabilities, output, numComponents, numTimes);
-    }
-
-    /* If K is N then it is a Series block */
-    if (minComponents == numComponents) {
-        return rbdSeriesIdentical(reliabilities, output, numComponents, numTimes);
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
     }
 
     /* If K is greater than N fill output array with all zeroes and return 0 */
@@ -463,6 +463,16 @@ EXTERN int rbdKooNIdentical(double *reliabilities, double *output, unsigned char
         fillData.value = 1.0;
 
         return rbdKooNFillWorker(&fillData);
+    }
+
+    /* If K is 1 then it is a Parallel block */
+    if (minComponents == 1) {
+        return rbdParallelIdentical(reliabilities, output, numComponents, numTimes);
+    }
+
+    /* If K is N then it is a Series block */
+    if (minComponents == numComponents) {
+        return rbdSeriesIdentical(reliabilities, output, numComponents, numTimes);
     }
 
     bComputeUnreliability = 0;

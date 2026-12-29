@@ -135,5 +135,117 @@ HIDDEN FUNCTION_TARGET("vsx") int rbdReliabilitySumWorkerVsx(struct rbdReliabili
     return 0;
 }
 
+/**
+ * rbdReliabilityMulWorkerVsx
+ *
+ * Reliability Mul RBD Worker function with POWER8 VSX instruction set
+ *
+ * Input:
+ *      struct rbdReliabilityData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Mul RBD Worker exploiting POWER8 VSX instruction set.
+ *  It is responsible to compute the pointwise product of the given reliability curves
+ *
+ * Parameters:
+ *      data: Reliability RBD data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN FUNCTION_TARGET("vsx") int rbdReliabilityMulWorkerVsx(struct rbdReliabilityData *data)
+{
+    unsigned int time;
+    double64x2 v2dRes;
+    double64x2 v2dTmp;
+
+    /* Retrieve first time instant to be processed by worker */
+    time = 0U;
+
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    while ((time + V2D) <= data->numTimes) {
+        /* Prefetch for next iteration */
+        prefetchRead(data->r1, 1U, data->numTimes, time + V2D);
+        prefetchRead(data->r2, 1U, data->numTimes, time + V2D);
+        prefetchWrite(data->output, 1U, data->numTimes, time + V2D);
+        /* Compute reliability product at current time instant */
+        v2dRes = vectorLoad(&data->r1[time]);
+        v2dTmp = vectorLoad(&data->r2[time]);
+        v2dRes = vec_mul(v2dRes, v2dTmp);
+        vectorStore(&data->output[time], capReliabilityV2dVsx(v2dRes));
+        /* Increment current time instant */
+        time += V2D;
+    }
+    /* Is 1 time instant remaining? */
+    if (time < data->numTimes) {
+        /* Compute reliability product at current time instant */
+        v2dRes = vec_promote(data->r1[time], 0);
+        v2dTmp = vec_promote(data->r2[time], 0);
+        v2dRes = vec_mul(v2dRes, v2dTmp);
+        data->output[time] = vec_extract(capReliabilityV2dVsx(v2dRes), 0);
+    }
+
+    return 0;
+}
+
+/**
+ * rbdReliabilityScaleWorkerVsx
+ *
+ * Reliability Scale RBD Worker function with POWER8 VSX instruction set
+ *
+ * Input:
+ *      struct rbdReliabilityScaleData *data
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function implements the Reliability Scale RBD Worker exploiting POWER8 VSX instruction set.
+ *  It is responsible to scale the given reliability curve by a constant factor
+ *
+ * Parameters:
+ *      data: Reliability Scale RBD data structure
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+HIDDEN FUNCTION_TARGET("vsx") int rbdReliabilityScaleWorkerVsx(struct rbdReliabilityScaleData *data)
+{
+    unsigned int time;
+    double64x2 v2dFactor;
+    double64x2 v2dRes;
+
+    /* Broadcast constant scaling factor */
+    v2dFactor = vec_splats(data->factor);
+
+    /* Retrieve first time instant to be processed by worker */
+    time = 0U;
+
+    /* For each time instant to be processed (blocks of 2 time instants)... */
+    while ((time + V2D) <= data->numTimes) {
+        /* Prefetch for next iteration */
+        prefetchRead(data->reliability, 1U, data->numTimes, time + V2D);
+        prefetchWrite(data->output, 1U, data->numTimes, time + V2D);
+        /* Compute scaled reliability at current time instant */
+        v2dRes = vectorLoad(&data->reliability[time]);
+        v2dRes = vec_mul(v2dRes, v2dFactor);
+        vectorStore(&data->output[time], capReliabilityV2dVsx(v2dRes));
+        /* Increment current time instant */
+        time += V2D;
+    }
+    /* Is 1 time instant remaining? */
+    if (time < data->numTimes) {
+        /* Compute scaled reliability at current time instant */
+        v2dRes = vec_promote(data->reliability[time], 0);
+        v2dRes = vec_mul(v2dRes, v2dFactor);
+        data->output[time] = vec_extract(capReliabilityV2dVsx(v2dRes), 0);
+    }
+
+    return 0;
+}
+
 
 #endif /* defined(ARCH_POWER8) && (CPU_ENABLE_SIMD != 0) */
