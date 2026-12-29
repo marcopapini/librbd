@@ -10,6 +10,7 @@ C_SRCS += \
 ../source/parallel.c \
 ../source/pdep.c \
 ../source/reliability.c \
+../source/seq.c \
 ../source/series.c 
 
 C_DEPS += \
@@ -23,6 +24,7 @@ C_DEPS += \
 ./source/parallel.d \
 ./source/pdep.d \
 ./source/reliability.d \
+./source/seq.d \
 ./source/series.d 
 
 OBJS_AR += \
@@ -36,6 +38,7 @@ OBJS_AR += \
 ./source/parallel.ar.o \
 ./source/pdep.ar.o \
 ./source/reliability.ar.o \
+./source/seq.ar.o \
 ./source/series.ar.o 
 
 OBJS_SO += \
@@ -49,6 +52,7 @@ OBJS_SO += \
 ./source/parallel.so.o \
 ./source/pdep.so.o \
 ./source/reliability.so.o \
+./source/seq.so.o \
 ./source/series.so.o 
 
 

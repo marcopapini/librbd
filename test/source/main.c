@@ -24,16 +24,17 @@
 
 #define PRINT_INPUT             0
 
-#define TEST_SERIES
-#define TEST_PARALLEL
-#define TEST_KOON
-#define TEST_KOON_COMPARE
-#define TEST_BRIDGE
-#define TEST_HOT_STANDBY
-#define TEST_COLD_STANDBY
-#define TEST_PAND
-#define TEST_FDEP
-#define TEST_PDEP
+//#define TEST_SERIES
+//#define TEST_PARALLEL
+//#define TEST_KOON
+//#define TEST_KOON_COMPARE
+//#define TEST_BRIDGE
+//#define TEST_HOT_STANDBY
+//#define TEST_COLD_STANDBY
+//#define TEST_PAND
+//#define TEST_FDEP
+//#define TEST_PDEP
+#define TEST_SEQ
 
 #if defined(TEST_KOON_COMPARE)
 #define KOON_COMPARISON_N       20
@@ -58,7 +59,8 @@ typedef struct resultExperiment
 } resultExperiment;
 
 
-#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON) || defined(TEST_PAND)
+#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON) || \
+    defined(TEST_PAND) || defined(TEST_SEQ)
 static const rbdDim rbdTests[] = {
         {5, 1}, {5, 2}, {5, 3}, {5, 4}, {5, 7}, {5, 10},
         {2, 1000}, {2, 1607}, {2, 5000}, {2, 10000}, {2, 20000}, {2, 50000},
@@ -114,7 +116,8 @@ static const rbdDim rbdPdepTests[] = {
 };
 #endif
 
-#if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY) || defined(TEST_PAND)
+#if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY) || defined(TEST_PAND) || \
+    defined(TEST_SEQ)
 #define DELTA_T                 1.0
 #endif
 
@@ -182,7 +185,8 @@ static const double lambda[] = {
 };
 
 
-#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON) || defined(TEST_PAND)
+#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON) || \
+    defined(TEST_PAND) || defined(TEST_SEQ)
 #define NUM_EXPERIMENTS                 ((sizeof(rbdTests) / sizeof(rbdDim)))
 #endif
 #if defined(TEST_BRIDGE)
@@ -229,6 +233,9 @@ static resultExperiment resultFdepGeneric[NUM_PDEP_EXPERIMENTS];
 #endif
 #if defined(TEST_PDEP)
 static resultExperiment resultPdepGeneric[NUM_PDEP_EXPERIMENTS];
+#endif
+#if defined(TEST_SEQ)
+static resultExperiment resultSeqGeneric[NUM_EXPERIMENTS];
 #endif
 
 
@@ -1145,6 +1152,63 @@ int main(int argc, char **argv)
     }
 #endif
 
+#if defined(TEST_SEQ)
+    for (ii = 0; ii < NUM_EXPERIMENTS; ++ii) {
+        relMat = (double *)malloc(sizeof(double) * rbdTests[ii].numComponents * rbdTests[ii].numTimes);
+        output = (double *)malloc(sizeof(double) * rbdTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+
+#if PRINT_INPUT != 0
+        snprintf(filename, sizeof(filename), "in_generic_%dx%d.txt", rbdTests[ii].numComponents, rbdTests[ii].numTimes);
+        pFile = fopen(filename, "w");
+        for (jj = 0; jj < rbdTests[ii].numComponents; ++jj) {
+            fprintf(pFile, "Lambda %2u    ", jj);
+        }
+        fprintf(pFile, "\n");
+        for (jj = 0; jj < rbdTests[ii].numComponents; ++jj) {
+            fprintf(pFile, "%.10f ", lambda[jj]);
+        }
+        fprintf(pFile, "\n");
+        fprintf(pFile, "\n");
+        for (jj = 0; jj < rbdTests[ii].numTimes; ++jj) {
+            for (kk = 0; kk < rbdTests[ii].numComponents; ++kk) {
+                fprintf(pFile, "%.10f ", relMat[jj + rbdTests[ii].numTimes * kk]);
+            }
+            fprintf(pFile, "\n");
+        }
+        fclose(pFile);
+#endif
+
+        resultSeqGeneric[ii].rbdDim = rbdTests[ii];
+
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("SEQ experiment %d (%d/%lu) - Blocks %d, Times %d\n", jj+1, ii+1, (unsigned long)NUM_EXPERIMENTS, rbdTests[ii].numComponents, rbdTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdSeq(&relMat[0], output, rbdTests[ii].numComponents, rbdTests[ii].numTimes, DELTA_T);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_seq_gen_%dx%d.txt", rbdTests[ii].numComponents, rbdTests[ii].numTimes);
+                printLog(filename, output, rbdTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultSeqGeneric[ii].time[jj] = diff;
+        }
+
+        sortTimes(&resultSeqGeneric[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultSeqGeneric[ii].time[0], NUM_RUNS, &resultSeqGeneric[ii].medianTime);
+        resultSeqGeneric[ii].minTime = resultSeqGeneric[ii].time[0];
+        resultSeqGeneric[ii].maxTime = resultSeqGeneric[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(output);
+    }
+#endif
+
 #if defined(TEST_SERIES)
     pFile = fopen("log_series_generic.txt", "w");
     fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
@@ -1313,6 +1377,18 @@ int main(int argc, char **argv)
         fprintf(pFile, "%ld.%06ld, ", (long)resultPdepGeneric[ii].minTime.tv_sec, (resultPdepGeneric[ii].minTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld, ", (long)resultPdepGeneric[ii].maxTime.tv_sec, (resultPdepGeneric[ii].maxTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld\n", (long)resultPdepGeneric[ii].medianTime.tv_sec, (resultPdepGeneric[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+#endif
+
+#if defined(TEST_SEQ)
+    pFile = fopen("log_seq_generic.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultSeqGeneric[ii].rbdDim.numComponents, resultSeqGeneric[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultSeqGeneric[ii].minTime.tv_sec, (resultSeqGeneric[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultSeqGeneric[ii].maxTime.tv_sec, (resultSeqGeneric[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultSeqGeneric[ii].medianTime.tv_sec, (resultSeqGeneric[ii].medianTime.tv_nsec / 1000));
     }
     fclose(pFile);
 #endif

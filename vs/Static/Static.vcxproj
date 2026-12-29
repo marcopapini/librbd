@@ -117,6 +117,7 @@
     <ClInclude Include="..\..\source\riscv64\reliability_riscv64.h" />
     <ClInclude Include="..\..\source\riscv64\rvv\rbd_internal_riscv64_rvv.h" />
     <ClInclude Include="..\..\source\riscv64\series_riscv64.h" />
+    <ClInclude Include="..\..\source\seq.h" />
     <ClInclude Include="..\..\source\series.h" />
     <ClInclude Include="..\..\source\x86\bdd_x86.h" />
     <ClInclude Include="..\..\source\x86\bridge_x86.h" />
@@ -1058,6 +1059,7 @@
     <ClCompile Include="..\..\source\riscv64\rvv\reliability_riscv64_rvv.c" />
     <ClCompile Include="..\..\source\riscv64\rvv\series_riscv64_rvv.c" />
     <ClCompile Include="..\..\source\riscv64\series_riscv64.c" />
+    <ClCompile Include="..\..\source\seq.c" />
     <ClCompile Include="..\..\source\series.c" />
     <ClCompile Include="..\..\source\x86\bdd_x86.c" />
     <ClCompile Include="..\..\source\x86\bridge_x86.c" />

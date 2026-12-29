@@ -480,6 +480,41 @@ EXTERN int rbdFdep(double *reliabilities, double *output, unsigned char numCompo
 EXTERN int rbdPdep(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes, double prob);
 
 /**
+ * rbdSeq
+ *
+ * Compute reliability of a Sequence Enforcing (SEQ) RBD system
+ *
+ * Input:
+ *      double *reliabilities
+ *      unsigned char numComponents
+ *      unsigned int numTimes
+ *      double deltaT
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a Sequence Enforcing (SEQ) RBD system,
+ *  where components activate and can fail strictly in sequence C_0, C_1, ..., C_{N-1}
+ *
+ * Parameters:
+ *      reliabilities: this matrix contains the input reliabilities of all components
+ *                      at the provided time instants. The matrix shall be provided as
+ *                      a NxT one, where N is the number of components of SEQ RBD
+ *                      system and T is the number of time instants, ordered according
+ *                      to the activation sequence
+ *      output: this array contains the reliabilities of SEQ RBD system computed at
+ *                      the provided time instants
+ *      numComponents: number of components in SEQ RBD system (N)
+ *      numTimes: number of time instants over which SEQ RBD shall be computed (T)
+ *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdSeq(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes, double deltaT);
+
+/**
  * rbdUnreliability
  *
  * Compute unreliability given the RBD reliability curve
