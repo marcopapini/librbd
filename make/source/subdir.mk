@@ -6,6 +6,7 @@ C_SRCS += \
 ../source/hot_standby.c \
 ../source/integral.c \
 ../source/koon.c \
+../source/pand.c \
 ../source/parallel.c \
 ../source/reliability.c \
 ../source/series.c 
@@ -17,6 +18,7 @@ C_DEPS += \
 ./source/hot_standby.d \
 ./source/integral.d \
 ./source/koon.d \
+./source/pand.d \
 ./source/parallel.d \
 ./source/reliability.d \
 ./source/series.d 
@@ -28,6 +30,7 @@ OBJS_AR += \
 ./source/hot_standby.ar.o \
 ./source/integral.ar.o \
 ./source/koon.ar.o \
+./source/pand.ar.o \
 ./source/parallel.ar.o \
 ./source/reliability.ar.o \
 ./source/series.ar.o 
@@ -39,6 +42,7 @@ OBJS_SO += \
 ./source/hot_standby.so.o \
 ./source/integral.so.o \
 ./source/koon.so.o \
+./source/pand.so.o \
 ./source/parallel.so.o \
 ./source/reliability.so.o \
 ./source/series.so.o 

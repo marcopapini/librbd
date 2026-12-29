@@ -374,6 +374,42 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
 EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes, double deltaT);
 
 /**
+ * rbdPand
+ *
+ * Compute reliability of a Priority-AND (P-AND) RBD system
+ *
+ * Input:
+ *      double *reliabilities
+ *      unsigned char numComponents
+ *      unsigned int numTimes
+ *      double deltaT
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a Priority-AND (P-AND) RBD system.
+ *  The system fails if and only if all components fail in the exact order
+ *  C_0 < C_1 < ... < C_{N-1}
+ *
+ * Parameters:
+ *      reliabilities: this matrix contains the input reliabilities of all components
+ *                      at the provided time instants. The matrix shall be provided as
+ *                      a NxT one, where N is the number of components of P-AND RBD
+ *                      system and T is the number of time instants, ordered according
+ *                      to the failure priority sequence
+ *      output: this array contains the reliabilities of P-AND RBD system computed at
+ *                      the provided time instants
+ *      numComponents: number of components in P-AND RBD system (N)
+ *      numTimes: number of time instants over which P-AND RBD shall be computed (T)
+ *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdPand(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes, double deltaT);
+
+/**
  * rbdUnreliability
  *
  * Compute unreliability given the RBD reliability curve
@@ -399,7 +435,7 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
  * Return (int):
  *  0 in case of successful computation, < 0 otherwise
  */
-EXTERN double *rbdUnreliability(double *reliability, double *unreliability, unsigned int numTimes);
+EXTERN int rbdUnreliability(double *reliability, double *unreliability, unsigned int numTimes);
 
 /**
  * rbdReliabilitySum
@@ -429,7 +465,7 @@ EXTERN double *rbdUnreliability(double *reliability, double *unreliability, unsi
  * Return (int):
  *  0 in case of successful computation, < 0 otherwise
  */
-EXTERN double *rbdReliabilitySum(double *r1, double *r2, double *output, unsigned int numTimes);
+EXTERN int rbdReliabilitySum(double *r1, double *r2, double *output, unsigned int numTimes);
 
 
 #ifdef  __cplusplus

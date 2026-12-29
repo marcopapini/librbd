@@ -351,6 +351,9 @@
     <ClInclude Include="..\..\source\fft.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\source\pand.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="..\..\source\aarch64\bridge_aarch64.c">
@@ -895,6 +898,9 @@
     </ClCompile>
     <ClCompile Include="..\..\source\x86\integral_x86.c">
       <Filter>Source Files\x86</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\source\pand.c">
+      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
 </Project>

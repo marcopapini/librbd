@@ -31,6 +31,7 @@
 #define TEST_BRIDGE
 #define TEST_HOT_STANDBY
 #define TEST_COLD_STANDBY
+#define TEST_PAND
 
 #if defined(TEST_KOON_COMPARE)
 #define KOON_COMPARISON_N       20
@@ -55,7 +56,7 @@ typedef struct resultExperiment
 } resultExperiment;
 
 
-#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON)
+#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON) || defined(TEST_PAND)
 static const rbdDim rbdTests[] = {
         {5, 1}, {5, 2}, {5, 3}, {5, 4}, {5, 7}, {5, 10},
         {2, 1000}, {2, 1607}, {2, 5000}, {2, 10000}, {2, 20000}, {2, 50000},
@@ -101,11 +102,9 @@ static const rbdDim rbdStandbyTests[] = {
         {3, 1000}, {3, 1607}, {3, 5000}, {3, 10000}, {3, 20000}, {3, 50000},
         {3, 50001}, {3, 50002}, {3, 50003}, {3, 100000}, {3, 200000},
 };
-
-#define STANDBY_PSWITCH         0.95
 #endif
 
-#if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY)
+#if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY) || defined(TEST_PAND)
 #define DELTA_T                 1.0
 #endif
 
@@ -166,10 +165,10 @@ static const double lambda[] = {
         0.0000058811, 0.0000092222, 0.0000014433, 0.0000046644, 0.0000079955,
         0.0000037766, 0.0000011177, 0.0000084488, 0.0000061199, 0.0000026600,
         0.0000054411, 0.0000099922, 0.0000012233, 0.0000043344, 0.0000076655
-    };
+};
 
 
-#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON)
+#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON) || defined(TEST_PAND)
 #define NUM_EXPERIMENTS                 ((sizeof(rbdTests) / sizeof(rbdDim)))
 #endif
 #if defined(TEST_BRIDGE)
@@ -204,6 +203,9 @@ static resultExperiment resultHotStandbyGeneric[NUM_STANDBY_EXPERIMENTS];
 #endif
 #if defined(TEST_COLD_STANDBY)
 static resultExperiment resultColdStandbyGeneric[NUM_STANDBY_EXPERIMENTS];
+#endif
+#if defined(TEST_PAND)
+static resultExperiment resultPandGeneric[NUM_EXPERIMENTS];
 #endif
 
 
@@ -360,7 +362,9 @@ int main(int argc, char **argv)
     struct timespec now;
     struct timespec diff;
     double *relMat;
+#if defined(TEST_SERIES) || defined(TEST_PARALLEL) || defined(TEST_KOON) || defined(TEST_BRIDGE)
     double *relArr;
+#endif
     double *output;
     int ii;
     unsigned int jj, kk;
@@ -989,6 +993,63 @@ int main(int argc, char **argv)
     }
 #endif
 
+#if defined(TEST_PAND)
+    for (ii = 0; ii < NUM_EXPERIMENTS; ++ii) {
+        relMat = (double *)malloc(sizeof(double) * rbdTests[ii].numComponents * rbdTests[ii].numTimes);
+        output = (double *)malloc(sizeof(double) * rbdTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+
+#if PRINT_INPUT != 0
+        snprintf(filename, sizeof(filename), "in_generic_%dx%d.txt", rbdTests[ii].numComponents, rbdTests[ii].numTimes);
+        pFile = fopen(filename, "w");
+        for (jj = 0; jj < rbdTests[ii].numComponents; ++jj) {
+            fprintf(pFile, "Lambda %2u    ", jj);
+        }
+        fprintf(pFile, "\n");
+        for (jj = 0; jj < rbdTests[ii].numComponents; ++jj) {
+            fprintf(pFile, "%.10f ", lambda[jj]);
+        }
+        fprintf(pFile, "\n");
+        fprintf(pFile, "\n");
+        for (jj = 0; jj < rbdTests[ii].numTimes; ++jj) {
+            for (kk = 0; kk < rbdTests[ii].numComponents; ++kk) {
+                fprintf(pFile, "%.10f ", relMat[jj + rbdTests[ii].numTimes * kk]);
+            }
+            fprintf(pFile, "\n");
+        }
+        fclose(pFile);
+#endif
+
+        resultPandGeneric[ii].rbdDim = rbdTests[ii];
+
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("P-AND experiment %d (%d/%lu) - Blocks %d, Times %d\n", jj+1, ii+1, (unsigned long)NUM_EXPERIMENTS, rbdTests[ii].numComponents, rbdTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdPand(&relMat[0], output, rbdTests[ii].numComponents, rbdTests[ii].numTimes, DELTA_T);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_pand_gen_%dx%d.txt", rbdTests[ii].numComponents, rbdTests[ii].numTimes);
+                printLog(filename, output, rbdTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultPandGeneric[ii].time[jj] = diff;
+        }
+
+        sortTimes(&resultPandGeneric[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultPandGeneric[ii].time[0], NUM_RUNS, &resultPandGeneric[ii].medianTime);
+        resultPandGeneric[ii].minTime = resultPandGeneric[ii].time[0];
+        resultPandGeneric[ii].maxTime = resultPandGeneric[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(output);
+    }
+#endif
+
 #if defined(TEST_SERIES)
     pFile = fopen("log_series_generic.txt", "w");
     fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
@@ -1121,6 +1182,18 @@ int main(int argc, char **argv)
         fprintf(pFile, "%ld.%06ld, ", (long)resultColdStandbyGeneric[ii].minTime.tv_sec, (resultColdStandbyGeneric[ii].minTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld, ", (long)resultColdStandbyGeneric[ii].maxTime.tv_sec, (resultColdStandbyGeneric[ii].maxTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld\n", (long)resultColdStandbyGeneric[ii].medianTime.tv_sec, (resultColdStandbyGeneric[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+#endif
+
+#if defined(TEST_PAND)
+    pFile = fopen("log_pand_generic.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultPandGeneric[ii].rbdDim.numComponents, resultPandGeneric[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultPandGeneric[ii].minTime.tv_sec, (resultPandGeneric[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultPandGeneric[ii].maxTime.tv_sec, (resultPandGeneric[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultPandGeneric[ii].medianTime.tv_sec, (resultPandGeneric[ii].medianTime.tv_nsec / 1000));
     }
     fclose(pFile);
 #endif
