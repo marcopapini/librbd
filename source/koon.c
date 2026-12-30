@@ -495,6 +495,9 @@ EXTERN int rbdKooNIdentical(double *reliabilities, double *output, unsigned char
         nCi[idx] = binomialCoefficient(numComponents, ii++);
         if (nCi[idx++] == 0) {
             bUseBdd = 1;
+            if (bComputeUnreliability != 0) {
+                minComponents = numComponents - minFaultyComponents + 1;
+            }
         }
     }
     while ((ii <= numComponents) && (bUseBdd == 0));
