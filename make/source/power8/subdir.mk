@@ -2,10 +2,8 @@
 C_SRCS += \
 ../source/power8/bdd_power8.c \
 ../source/power8/bridge_power8.c \
-../source/power8/cold_standby_power8.c \
 ../source/power8/failure_density_power8.c \
 ../source/power8/fft_power8.c \
-../source/power8/hot_standby_power8.c \
 ../source/power8/integral_power8.c \
 ../source/power8/koon_power8.c \
 ../source/power8/parallel_power8.c \
@@ -16,10 +14,8 @@ C_SRCS += \
 C_DEPS += \
 ./source/power8/bdd_power8.d \
 ./source/power8/bridge_power8.d \
-./source/power8/cold_standby_power8.d \
 ./source/power8/failure_density_power8.d \
 ./source/power8/fft_power8.d \
-./source/power8/hot_standby_power8.d \
 ./source/power8/integral_power8.d \
 ./source/power8/koon_power8.d \
 ./source/power8/parallel_power8.d \
@@ -30,10 +26,8 @@ C_DEPS += \
 OBJS_AR += \
 ./source/power8/bdd_power8.ar.o \
 ./source/power8/bridge_power8.ar.o \
-./source/power8/cold_standby_power8.ar.o \
 ./source/power8/failure_density_power8.ar.o \
 ./source/power8/fft_power8.ar.o \
-./source/power8/hot_standby_power8.ar.o \
 ./source/power8/integral_power8.ar.o \
 ./source/power8/koon_power8.ar.o \
 ./source/power8/parallel_power8.ar.o \
@@ -44,10 +38,8 @@ OBJS_AR += \
 OBJS_SO += \
 ./source/power8/bdd_power8.so.o \
 ./source/power8/bridge_power8.so.o \
-./source/power8/cold_standby_power8.so.o \
 ./source/power8/failure_density_power8.so.o \
 ./source/power8/fft_power8.so.o \
-./source/power8/hot_standby_power8.so.o \
 ./source/power8/integral_power8.so.o \
 ./source/power8/koon_power8.so.o \
 ./source/power8/parallel_power8.so.o \

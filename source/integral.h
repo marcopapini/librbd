@@ -33,13 +33,17 @@
 #define RBD_INTEGRAL_FLAG_NONE                  0x00U   /* Default behavior */
 #define RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED    0x01U   /* Convolved arrays are reversed */
 #define RBD_INTEGRAL_FLAG_SLICE_LOCAL           0x02U   /* Forward and output arrays are slice-local (only for K == 0) */
+#define RBD_INTEGRAL_FLAG_EQUIVALENT_AGE        0x04U   /* Convolved factor uses equivalent-age offsets */
 
 #define RBD_INTEGRAL_KAHAN_BLOCK                16U     /* Size of each Blocked Kahan */
 
 
 /**
  * Configuration of a trapezoidal numerical integral:
- * I(t) = \int_{0}^{t} (\prod_{i=0}^{M-1} f_i(\tau)) \cdot (\prod_{j=0}^{K-1} h_j(t - \tau)) d\tau
+ * - When RBD_INTEGRAL_FLAG_EQUIVALENT_AGE flag is not set
+ *   I(t) = \int_{0}^{t} (\prod_{i=0}^{M-1} f_i(\tau)) \cdot (\prod_{j=0}^{K-1} h_j(t - \tau)) d\tau
+ * - When RBD_INTEGRAL_FLAG_EQUIVALENT_AGE flag is set
+ *   I(t) = \int_{0}^{t} (\prod_{i=0}^{M-1} f_i(\tau)) \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau
  */
 struct rbdIntegralConfig
 {
@@ -47,6 +51,8 @@ struct rbdIntegralConfig
     unsigned int numForward;                /* Number of forward factors (M) */
     const double * const *convolvedFactors; /* Array of K pointers to (t - tau)-dependent curves */
     unsigned int numConvolved;              /* Number of convolved factors (K) */
+    const unsigned int *ageOffsets;         /* Array of integer equivalent-age offsets u(tau) */
+    const double *ageFracs;                 /* Array of fractional interpolation weights eps(tau) in [0, 1] */
     unsigned int numTimes;                  /* Total number of time instants (T) */
     double deltaT;                          /* Time difference between two consecutive time instants */
     unsigned int flags;                     /* Bitmask of RBD integral flags */
@@ -121,6 +127,12 @@ static inline ALWAYS_INLINE int rbdIntegralValidateConfig(const struct rbdIntegr
     if (!(config->deltaT > 0.0)) {
         return -1;
     }
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        if ((config->numConvolved != 1U) ||
+            ((config->flags & (RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED | RBD_INTEGRAL_FLAG_SLICE_LOCAL)) != 0U)) {
+            return -1;
+        }
+    }
     return 0;
 }
 
@@ -135,6 +147,8 @@ double rbdIntegralCarryFinalize(const struct rbdIntegralCarry *carry);
 int rbdIntegralWorker(void *arg);
 int rbdIntegralOffsetWorker(void *arg);
 int rbdIntegral(const struct rbdIntegralConfig *config, double *output);
+int rbdIntegralComputeEquivalentAge(const double *sourceCurve, unsigned int numTimes, const double *targetCurve,
+                unsigned int numTimesTarget, unsigned int *ageOffsets, double *ageFracs);
 
 /* Platform-generic and platform-specific functions */
 int rbdIntegralPrepare(const struct rbdIntegralConfig *srcConfig, struct rbdIntegralWorkspace *ws, struct rbdIntegralPrepared *prepared);

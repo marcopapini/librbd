@@ -2,10 +2,8 @@
 C_SRCS += \
 ../source/aarch64/neon/bdd_aarch64_neon.c \
 ../source/aarch64/neon/bridge_aarch64_neon.c \
-../source/aarch64/neon/cold_standby_aarch64_neon.c \
 ../source/aarch64/neon/failure_density_aarch64_neon.c \
 ../source/aarch64/neon/fft_aarch64_neon.c \
-../source/aarch64/neon/hot_standby_aarch64_neon.c \
 ../source/aarch64/neon/integral_aarch64_neon.c \
 ../source/aarch64/neon/koon_aarch64_neon.c \
 ../source/aarch64/neon/parallel_aarch64_neon.c \
@@ -15,10 +13,8 @@ C_SRCS += \
 C_DEPS += \
 ./source/aarch64/neon/bdd_aarch64_neon.d \
 ./source/aarch64/neon/bridge_aarch64_neon.d \
-./source/aarch64/neon/cold_standby_aarch64_neon.d \
 ./source/aarch64/neon/failure_density_aarch64_neon.d \
 ./source/aarch64/neon/fft_aarch64_neon.d \
-./source/aarch64/neon/hot_standby_aarch64_neon.d \
 ./source/aarch64/neon/integral_aarch64_neon.d \
 ./source/aarch64/neon/koon_aarch64_neon.d \
 ./source/aarch64/neon/parallel_aarch64_neon.d \
@@ -28,10 +24,8 @@ C_DEPS += \
 OBJS_AR += \
 ./source/aarch64/neon/bdd_aarch64_neon.ar.o \
 ./source/aarch64/neon/bridge_aarch64_neon.ar.o \
-./source/aarch64/neon/cold_standby_aarch64_neon.ar.o \
 ./source/aarch64/neon/failure_density_aarch64_neon.ar.o \
 ./source/aarch64/neon/fft_aarch64_neon.ar.o \
-./source/aarch64/neon/hot_standby_aarch64_neon.ar.o \
 ./source/aarch64/neon/integral_aarch64_neon.ar.o \
 ./source/aarch64/neon/koon_aarch64_neon.ar.o \
 ./source/aarch64/neon/parallel_aarch64_neon.ar.o \
@@ -41,10 +35,8 @@ OBJS_AR += \
 OBJS_SO += \
 ./source/aarch64/neon/bdd_aarch64_neon.so.o \
 ./source/aarch64/neon/bridge_aarch64_neon.so.o \
-./source/aarch64/neon/cold_standby_aarch64_neon.so.o \
 ./source/aarch64/neon/failure_density_aarch64_neon.so.o \
 ./source/aarch64/neon/fft_aarch64_neon.so.o \
-./source/aarch64/neon/hot_standby_aarch64_neon.so.o \
 ./source/aarch64/neon/integral_aarch64_neon.so.o \
 ./source/aarch64/neon/koon_aarch64_neon.so.o \
 ./source/aarch64/neon/parallel_aarch64_neon.so.o \

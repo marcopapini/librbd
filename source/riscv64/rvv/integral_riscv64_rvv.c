@@ -32,6 +32,7 @@
 static int rbdIntegralReduceForwardVNdRvv(const double * const *factors, unsigned int numFactors, unsigned int numTimes, double *output);
 static int rbdIntegralPrepareReversedVNdRvv(const double * const *factors, unsigned int numFactors, unsigned int numTimes, unsigned char alreadyReversed, double *output);
 static vfloat64m1_t rbdIntegralStepVNdRvv(const struct rbdIntegralConfig *config, unsigned int time, unsigned long int vl);
+static vfloat64m1_t rbdIntegralStepAgeVNdRvv(const struct rbdIntegralConfig *config, unsigned int time, unsigned long int vl);
 
 
 /**
@@ -58,15 +59,14 @@ static vfloat64m1_t rbdIntegralStepVNdRvv(const struct rbdIntegralConfig *config
 static inline ALWAYS_INLINE FUNCTION_TARGET("arch=+v") int rbdIntegralValidateConfigRvv(
         const struct rbdIntegralConfig *config)
 {
-    if (config == NULL) {
+    if (!(config->deltaT > 0.0)) {
         return -1;
     }
-    if ((config->numTimes == 0U) || !(config->deltaT > 0.0)) {
-        return -1;
-    }
-    if (((config->numForward > 0U) && (config->forwardFactors == NULL)) ||
-        ((config->numConvolved > 0U) && (config->convolvedFactors == NULL))) {
-        return -1;
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        if ((config->numConvolved != 1U) ||
+            ((config->flags & (RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED | RBD_INTEGRAL_FLAG_SLICE_LOCAL)) != 0U)) {
+            return -1;
+        }
     }
     return 0;
 }
@@ -680,7 +680,8 @@ HIDDEN FUNCTION_TARGET("arch=+v") int rbdIntegralPrepareVNdRvv(
         }
 
         /* Reduce convolved multi-factors or convolved unreversed single-factor */
-        if (((srcConfig->numConvolved > 1U) ||
+        if (((srcConfig->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U) &&
+            ((srcConfig->numConvolved > 1U) ||
              ((srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) &&
             (ws->reversedScratch != NULL)) {
             alreadyRev = !!(srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
@@ -815,12 +816,24 @@ HIDDEN FUNCTION_TARGET("arch=+v") int rbdIntegralRangeVNdRvv(struct rbdIntegralD
         idx = 1U;
     }
 
-    /* For each time instant to be processed (blocks of N time instants)... */
-    while (idx < rangeEnd) {
-        vl = __riscv_vsetvl_e64m1(rangeEnd - idx);
-        /* Compute N consecutive convolution integrals at once */
-        __riscv_vse64_v_f64m1(&output[idx], rbdIntegralStepVNdRvv(config, idx, vl), vl);
-        idx += (unsigned int)vl;
+    /* Equivalent-age path (EQUIVALENT_AGE flag set) */
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        /* For each time instant to be processed (blocks of N time instants)... */
+        while (idx < rangeEnd) {
+            vl = __riscv_vsetvl_e64m1((size_t)(rangeEnd - idx));
+            /* Compute N consecutive equivalent-age integrals at once */
+            __riscv_vse64_v_f64m1(&output[idx], rbdIntegralStepAgeVNdRvv(config, idx, vl), vl);
+            idx += (unsigned int)vl;
+        }
+    }
+    else {
+        /* For each time instant to be processed (blocks of N time instants)... */
+        while (idx < rangeEnd) {
+            vl = __riscv_vsetvl_e64m1((size_t)(rangeEnd - idx));
+            /* Compute N consecutive convolution integrals at once */
+            __riscv_vse64_v_f64m1(&output[idx], rbdIntegralStepVNdRvv(config, idx, vl), vl);
+            idx += (unsigned int)vl;
+        }
     }
 
     return 0;
@@ -1484,6 +1497,196 @@ static FUNCTION_TARGET("arch=+v") vfloat64m1_t rbdIntegralStepVNdRvv(
     /* Finalize, scale by deltaT, and reverse active lanes to return [I(t), ..., I(t+vl-1)] */
     vNdRes = __riscv_vfmul_vf_f64m1(rbdIntegralKahanFinalizeVNdRvv(vNdSum, vNdC, vl), config->deltaT, vl);
     return __riscv_vrgather_vv_f64m1(vNdRes, vNuRevIdx, vl);
+}
+
+/**
+ * rbdIntegralStepAgeVNdRvv
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at N consecutive time instants [time .. time + vl - 1] with RISC-V 64bit RVV
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *      unsigned long int vl
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  at N consecutive time instants [time .. time + vl - 1] using linear interpolation on h_0
+ *  and internal Kahan compensated summation exploiting RISC-V 64bit RVV
+ *
+ * Parameters:
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: base time instant (must be >= 1)
+ *      vl: active RVV vector length (1 <= vl <= vlen_e64m1)
+ *
+ * Return (vfloat64m1_t):
+ *  Computed integral values [I(time) .. I(time + vl - 1)]
+ */
+static FUNCTION_TARGET("arch=+v") vfloat64m1_t rbdIntegralStepAgeVNdRvv(
+        const struct rbdIntegralConfig *config,
+        unsigned int time,
+        unsigned long int vl)
+{
+    vfloat64m1_t vNdSum;
+    vfloat64m1_t vNdC;
+    vfloat64m1_t vNdZeros;
+    vfloat64m1_t vNdFwd;
+    vfloat64m1_t vNdC0;
+    vfloat64m1_t vNdC1;
+    vfloat64m1_t vNdEps;
+    vfloat64m1_t vNdConv;
+    vfloat64m1_t vNdBlk;
+    vfloat64m1_t vNdExtra;
+    vuint32mf2_t vNuAge32;
+    vuint64m1_t vNuBaseIdx;
+    vuint64m1_t vNuAgeBytes;
+    vuint64m1_t vNuStepBytes;
+    vbool64_t stepMask;
+    unsigned int tau;
+    unsigned int step;
+    unsigned int ii;
+    size_t cIdx;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+
+    vNuBaseIdx = __riscv_vid_v_u64m1(vl);
+    vNdZeros = __riscv_vfmv_v_f_f64m1(0.0, vl);
+
+    /* Initialize the Kahan summation accumulator (Lane k accumulates I(time + k)) */
+    rbdIntegralKahanInitVNdRvv(&vNdSum, &vNdC, vl);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* Perform Blocked Kahan accumulation over common internal nodes tau in [1 .. time - 1] */
+        tau = 1U;
+        while ((tau + RBD_INTEGRAL_KAHAN_BLOCK) <= time) {
+            vNdBlk = vNdZeros;
+            for (ii = 0U; ii < RBD_INTEGRAL_KAHAN_BLOCK; ++ii) {
+                cIdx = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                vNdC0 = __riscv_vle64_v_f64m1(&conv[cIdx], vl);
+                vNdC1 = __riscv_vle64_v_f64m1(&conv[cIdx + 1U], vl);
+                vNdConv = __riscv_vfmacc_vf_f64m1(vNdC0, ageFracs[tau + ii], __riscv_vfsub_vv_f64m1(vNdC1, vNdC0, vl), vl);
+                vNdBlk = __riscv_vfmacc_vf_f64m1(vNdBlk, fwd[tau + ii], vNdConv, vl);
+            }
+            rbdIntegralKahanAddVNdRvv(&vNdSum, &vNdC, vNdBlk, vl);
+            tau += RBD_INTEGRAL_KAHAN_BLOCK;
+        }
+        if (tau < time) {
+            vNdBlk = vNdZeros;
+            for (; tau < time; ++tau) {
+                cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                vNdC0 = __riscv_vle64_v_f64m1(&conv[cIdx], vl);
+                vNdC1 = __riscv_vle64_v_f64m1(&conv[cIdx + 1U], vl);
+                vNdConv = __riscv_vfmacc_vf_f64m1(vNdC0, ageFracs[tau], __riscv_vfsub_vv_f64m1(vNdC1, vNdC0, vl), vl);
+                vNdBlk = __riscv_vfmacc_vf_f64m1(vNdBlk, fwd[tau], vNdConv, vl);
+            }
+            rbdIntegralKahanAddVNdRvv(&vNdSum, &vNdC, vNdBlk, vl);
+        }
+
+        /* Left boundary node: tau = 0, weight 0.5 on all active lanes */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        vNdC0 = __riscv_vle64_v_f64m1(&conv[cIdx], vl);
+        if (ageFracs[0] != 0.0) {
+            vNdC1 = __riscv_vle64_v_f64m1(&conv[cIdx + 1U], vl);
+            vNdConv = __riscv_vfmacc_vf_f64m1(vNdC0, ageFracs[0], __riscv_vfsub_vv_f64m1(vNdC1, vNdC0, vl), vl);
+        }
+        else {
+            vNdConv = vNdC0;
+        }
+        vNdBlk = __riscv_vfmul_vf_f64m1(vNdConv, fwd[0], vl);
+
+        /* Right boundary node: Lane k at tau = time + k, weight 0.5 (HW indexed gather) */
+        vNuAge32 = __riscv_vle32_v_u32mf2(&ageOffsets[time], vl);
+        vNuAgeBytes = __riscv_vsll_vx_u64m1(__riscv_vzext_vf2_u64m1(vNuAge32, vl), 3U, vl);
+        vNdC0 = __riscv_vluxei64_v_f64m1(conv, vNuAgeBytes, vl);
+        vNdC1 = __riscv_vluxei64_v_f64m1(&conv[1U], vNuAgeBytes, vl);
+        vNdEps = __riscv_vle64_v_f64m1(&ageFracs[time], vl);
+        vNdConv = __riscv_vfmacc_vv_f64m1(vNdC0, vNdEps, __riscv_vfsub_vv_f64m1(vNdC1, vNdC0, vl), vl);
+        vNdFwd = __riscv_vle64_v_f64m1(&fwd[time], vl);
+        vNdBlk = __riscv_vfmacc_vv_f64m1(vNdBlk, vNdFwd, vNdConv, vl);
+
+        /* Scale external nodes by trapezoidal weight 0.5 */
+        vNdBlk = __riscv_vfmul_vf_f64m1(vNdBlk, 0.5, vl);
+
+        /* Extra internal triangular nodes at tau = time + step (step = 0 .. vl - 2), weight 1.0 */
+        for (step = 0U; (step + 1U) < (unsigned int)vl; ++step) {
+            /* Active lanes (step + 1) .. (vl - 1) receive F(time + step) * H(u[time + step] + k - step) */
+            stepMask = __riscv_vmsgtu_vx_u64m1_b64(vNuBaseIdx, (uint64_t)step, vl);
+            cIdx = (size_t)ageOffsets[time + step];
+            vNuStepBytes = __riscv_vsll_vx_u64m1_m(stepMask, __riscv_vsub_vx_u64m1_m(stepMask, vNuBaseIdx, (uint64_t)step, vl), 3U, vl);
+
+            vNdC0 = __riscv_vluxei64_v_f64m1_m(stepMask, &conv[cIdx], vNuStepBytes, vl);
+            vNdC1 = __riscv_vluxei64_v_f64m1_m(stepMask, &conv[cIdx + 1U], vNuStepBytes, vl);
+            vNdConv = __riscv_vfmacc_vf_f64m1_m(stepMask, vNdC0, ageFracs[time + step], __riscv_vfsub_vv_f64m1_m(stepMask, vNdC1, vNdC0, vl), vl);
+            vNdBlk = __riscv_vfmacc_vf_f64m1_mu(stepMask, vNdBlk, fwd[time + step], vNdConv, vl);
+        }
+
+        rbdIntegralKahanAddVNdRvv(&vNdSum, &vNdC, vNdBlk, vl);
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        for (tau = 1U; tau < time; ++tau) {
+            cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            vNdFwd = rbdIntegralEvalForwardBroadcastVNdRvv(config, tau, vl);
+            vNdC0 = __riscv_vle64_v_f64m1(&conv[cIdx], vl);
+            vNdC1 = __riscv_vle64_v_f64m1(&conv[cIdx + 1U], vl);
+            vNdConv = __riscv_vfmacc_vf_f64m1(vNdC0, ageFracs[tau], __riscv_vfsub_vv_f64m1(vNdC1, vNdC0, vl), vl);
+            rbdIntegralKahanAddMulVNdRvv(&vNdSum, &vNdC, vNdFwd, vNdConv, vl);
+        }
+
+        /* Left boundary node: tau = 0 */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        vNdC0 = __riscv_vle64_v_f64m1(&conv[cIdx], vl);
+        if (ageFracs[0] != 0.0) {
+            vNdC1 = __riscv_vle64_v_f64m1(&conv[cIdx + 1U], vl);
+            vNdConv = __riscv_vfmacc_vf_f64m1(vNdC0, ageFracs[0], __riscv_vfsub_vv_f64m1(vNdC1, vNdC0, vl), vl);
+        }
+        else {
+            vNdConv = vNdC0;
+        }
+        vNdFwd = __riscv_vfmul_vf_f64m1(rbdIntegralEvalForwardBroadcastVNdRvv(config, 0U, vl), 0.5, vl);
+        rbdIntegralKahanAddMulVNdRvv(&vNdSum, &vNdC, vNdFwd, vNdConv, vl);
+
+        /* Right boundary node: Lane k at tau = time + k */
+        vNuAge32 = __riscv_vle32_v_u32mf2(&ageOffsets[time], vl);
+        vNuAgeBytes = __riscv_vsll_vx_u64m1(__riscv_vzext_vf2_u64m1(vNuAge32, vl), 3U, vl);
+        vNdC0 = __riscv_vluxei64_v_f64m1(conv, vNuAgeBytes, vl);
+        vNdC1 = __riscv_vluxei64_v_f64m1(&conv[1U], vNuAgeBytes, vl);
+        vNdEps = __riscv_vle64_v_f64m1(&ageFracs[time], vl);
+        vNdConv = __riscv_vfmacc_vv_f64m1(vNdC0, vNdEps, __riscv_vfsub_vv_f64m1(vNdC1, vNdC0, vl), vl);
+        vNdFwd = __riscv_vfmul_vf_f64m1(rbdIntegralEvalForwardVNdRvv(config, time, vl), 0.5, vl);
+        rbdIntegralKahanAddMulVNdRvv(&vNdSum, &vNdC, vNdFwd, vNdConv, vl);
+
+        /* Extra internal triangular nodes at tau = time + step (step = 0 .. vl - 2), weight 1.0 */
+        for (step = 0U; (step + 1U) < (unsigned int)vl; ++step) {
+            stepMask = __riscv_vmsgtu_vx_u64m1_b64(vNuBaseIdx, (uint64_t)step, vl);
+            cIdx = (size_t)ageOffsets[time + step];
+            vNuStepBytes = __riscv_vsll_vx_u64m1_m(stepMask, __riscv_vsub_vx_u64m1_m(stepMask, vNuBaseIdx, (uint64_t)step, vl), 3U, vl);
+
+            vNdFwd = rbdIntegralEvalForwardBroadcastVNdRvv(config, time + step, vl);
+            vNdC0 = __riscv_vluxei64_v_f64m1_m(stepMask, &conv[cIdx], vNuStepBytes, vl);
+            vNdC1 = __riscv_vluxei64_v_f64m1_m(stepMask, &conv[cIdx + 1U], vNuStepBytes, vl);
+            vNdConv = __riscv_vfmacc_vf_f64m1_m(stepMask, vNdC0, ageFracs[time + step], __riscv_vfsub_vv_f64m1_m(stepMask, vNdC1, vNdC0, vl), vl);
+            vNdExtra = __riscv_vfmul_vv_f64m1_mu(stepMask, vNdZeros, vNdFwd, vNdConv, vl);
+            rbdIntegralKahanAddVNdRvv(&vNdSum, &vNdC, vNdExtra, vl);
+        }
+    }
+
+    /* Finalize and scale by deltaT: lanes are already [I(time) .. I(time + vl - 1)] */
+    return __riscv_vfmul_vf_f64m1(rbdIntegralKahanFinalizeVNdRvv(vNdSum, vNdC, vl), config->deltaT, vl);
 }
 
 

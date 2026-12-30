@@ -32,6 +32,7 @@
 static int rbdIntegralReduceForwardVNdSve(const double * const *factors, unsigned int numFactors, unsigned int numTimes, double *output);
 static int rbdIntegralPrepareReversedVNdSve(const double * const *factors, unsigned int numFactors, unsigned int numTimes, unsigned char alreadyReversed, double *output);
 static svfloat64_t rbdIntegralStepVNdSve(svbool_t pg, const struct rbdIntegralConfig *config, unsigned int time);
+static svfloat64_t rbdIntegralStepAgeVNdSve(svbool_t pg, const struct rbdIntegralConfig *config, unsigned int time);
 
 
 /**
@@ -606,7 +607,8 @@ HIDDEN FUNCTION_TARGET("+sve") int rbdIntegralPrepareVNdSve(
         }
 
         /* Reduce convolved multi-factors or convolved unreversed single-factor */
-        if (((srcConfig->numConvolved > 1U) ||
+        if (((srcConfig->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U) &&
+            ((srcConfig->numConvolved > 1U) ||
              ((srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) &&
             (ws->reversedScratch != NULL)) {
             alreadyRev = !!(srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
@@ -744,13 +746,26 @@ HIDDEN FUNCTION_TARGET("+sve") int rbdIntegralRangeVNdSve(struct rbdIntegralData
         idx = 1U;
     }
 
-    /* For each time instant to be processed (blocks of N time instants)... */
-    while (idx < rangeEnd) {
-        pg = svwhilelt_b64(idx, rangeEnd);
-        count = (unsigned int)svcntp_b64(pgAll, pg);
-        /* Compute N consecutive convolution integrals at once */
-        svst1_f64(pg, &output[idx], rbdIntegralStepVNdSve(pg, config, idx));
-        idx += count;
+    /* Equivalent-age path (EQUIVALENT_AGE flag set) */
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        /* For each time instant to be processed (blocks of N time instants)... */
+        while (idx < rangeEnd) {
+            pg = svwhilelt_b64(idx, rangeEnd);
+            count = (unsigned int)svcntp_b64(pgAll, pg);
+            /* Compute N consecutive equivalent-age integrals at once */
+            svst1_f64(pg, &output[idx], rbdIntegralStepAgeVNdSve(pg, config, idx));
+            idx += count;
+        }
+    }
+    else {
+        /* For each time instant to be processed (blocks of N time instants)... */
+        while (idx < rangeEnd) {
+            pg = svwhilelt_b64(idx, rangeEnd);
+            count = (unsigned int)svcntp_b64(pgAll, pg);
+            /* Compute N consecutive convolution integrals at once */
+            svst1_f64(pg, &output[idx], rbdIntegralStepVNdSve(pg, config, idx));
+            idx += count;
+        }
     }
 
     return 0;
@@ -1437,6 +1452,203 @@ static FUNCTION_TARGET("+sve") svfloat64_t rbdIntegralStepVNdSve(
     /* Finalize, scale by deltaT, and reverse active lanes to return [I(t), ..., I(t+L-1)] */
     vNdRes = svmul_n_f64_z(pg, rbdIntegralKahanFinalizeVNdSve(pg, vNdSum, vNdC), config->deltaT);
     return svsel_f64(pg, svtbl_f64(vNdRes, vNuRevIdx), svdup_n_f64(0.0));
+}
+
+/**
+ * rbdIntegralStepAgeVNdSve
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at N consecutive time instants [time .. time + L - 1] with AArch64 SVE
+ *
+ * Input:
+ *      svbool_t pg
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  at N consecutive time instants [time .. time + L - 1] using linear interpolation on h_0
+ *  and internal Kahan compensated summation exploiting AArch64 SVE
+ *
+ * Parameters:
+ *      pg: SVE predicate of active contiguous lanes (1 <= L <= svcntd())
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: base time instant (must be >= 1)
+ *
+ * Return (svfloat64_t):
+ *  Computed integral values [I(time) .. I(time + L - 1)]
+ */
+static FUNCTION_TARGET("+sve") svfloat64_t rbdIntegralStepAgeVNdSve(
+        svbool_t pg,
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    svfloat64_t vNdSum;
+    svfloat64_t vNdC;
+    svfloat64_t vNdFwd;
+    svfloat64_t vNdC0;
+    svfloat64_t vNdC1;
+    svfloat64_t vNdEps;
+    svfloat64_t vNdConv;
+    svfloat64_t vNdBlk;
+    svuint64_t vNuBaseIdx;
+    svuint64_t vNuAgeIdx;
+    svuint64_t vNuStepIdx;
+    svbool_t stepPg;
+    unsigned int L;
+    unsigned int tau;
+    unsigned int step;
+    unsigned int ii;
+    size_t cIdx;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+
+    /* Count active contiguous lanes L (1 <= L <= svcntd()) */
+    L = (unsigned int)svcntp_b64(svptrue_b64(), pg);
+    vNuBaseIdx = svindex_u64(0U, 1U);
+
+    /* Initialize the Kahan summation accumulator (Lane k accumulates I(time + k)) */
+    rbdIntegralKahanInitVNdSve(&vNdSum, &vNdC);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* Perform Blocked Kahan accumulation over common internal nodes tau in [1 .. time - 1] */
+        tau = 1U;
+        while ((tau + RBD_INTEGRAL_KAHAN_BLOCK) <= time) {
+            vNdBlk = svdup_n_f64(0.0);
+            for (ii = 0U; ii < RBD_INTEGRAL_KAHAN_BLOCK; ++ii) {
+                cIdx = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                vNdFwd = svdup_n_f64_z(pg, fwd[tau + ii]);
+                vNdC0 = svld1_f64(pg, &conv[cIdx]);
+                vNdC1 = svld1_f64(pg, &conv[cIdx + 1U]);
+                vNdEps = svdup_n_f64_z(pg, ageFracs[tau + ii]);
+                vNdConv = svmla_f64_z(pg, vNdC0, vNdEps, svsub_f64_z(pg, vNdC1, vNdC0));
+                vNdBlk = svmla_f64_z(pg, vNdBlk, vNdFwd, vNdConv);
+            }
+            rbdIntegralKahanAddVNdSve(pg, &vNdSum, &vNdC, vNdBlk);
+            tau += RBD_INTEGRAL_KAHAN_BLOCK;
+        }
+        if (tau < time) {
+            vNdBlk = svdup_n_f64(0.0);
+            for (; tau < time; ++tau) {
+                cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                vNdFwd = svdup_n_f64_z(pg, fwd[tau]);
+                vNdC0 = svld1_f64(pg, &conv[cIdx]);
+                vNdC1 = svld1_f64(pg, &conv[cIdx + 1U]);
+                vNdEps = svdup_n_f64_z(pg, ageFracs[tau]);
+                vNdConv = svmla_f64_z(pg, vNdC0, vNdEps, svsub_f64_z(pg, vNdC1, vNdC0));
+                vNdBlk = svmla_f64_z(pg, vNdBlk, vNdFwd, vNdConv);
+            }
+            rbdIntegralKahanAddVNdSve(pg, &vNdSum, &vNdC, vNdBlk);
+        }
+
+        /* Left boundary node: tau = 0, weight 0.5 on all active lanes */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        vNdC0 = svld1_f64(pg, &conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            vNdC1 = svld1_f64(pg, &conv[cIdx + 1U]);
+            vNdEps = svdup_n_f64_z(pg, ageFracs[0]);
+            vNdConv = svmla_f64_z(pg, vNdC0, vNdEps, svsub_f64_z(pg, vNdC1, vNdC0));
+        }
+        else {
+            vNdConv = vNdC0;
+        }
+        vNdFwd = svdup_n_f64_z(pg, fwd[0]);
+        vNdBlk = svmul_f64_z(pg, vNdFwd, vNdConv);
+
+        /* Right boundary node: Lane k at tau = time + k, weight 0.5 (HW predicated gather) */
+        vNuAgeIdx = svld1uw_u64(pg, &ageOffsets[time]);
+        vNdC0 = svld1_gather_u64index_f64(pg, conv, vNuAgeIdx);
+        vNdC1 = svld1_gather_u64index_f64(pg, &conv[1U], vNuAgeIdx);
+        vNdEps = svld1_f64(pg, &ageFracs[time]);
+        vNdConv = svmla_f64_z(pg, vNdC0, vNdEps, svsub_f64_z(pg, vNdC1, vNdC0));
+        vNdFwd = svld1_f64(pg, &fwd[time]);
+        vNdBlk = svmla_f64_z(pg, vNdBlk, vNdFwd, vNdConv);
+
+        /* Scale external nodes by trapezoidal weight 0.5 */
+        vNdBlk = svmul_f64_z(pg, vNdBlk, svdup_n_f64(0.5));
+
+        /* Extra internal triangular nodes at tau = time + step (step = 0 .. L - 2), weight 1.0 */
+        for (step = 0U; (step + 1U) < L; ++step) {
+            /* Active lanes (step + 1) .. (L - 1) receive F(time + step) * H(u[time + step] + k - step) */
+            stepPg = svcmpgt_n_u64(pg, vNuBaseIdx, (uint64_t)step);
+            cIdx = (size_t)ageOffsets[time + step];
+            vNuStepIdx = svsub_n_u64_z(stepPg, vNuBaseIdx, (uint64_t)step);
+
+            vNdFwd = svdup_n_f64_z(stepPg, fwd[time + step]);
+            vNdC0 = svld1_gather_u64index_f64(stepPg, &conv[cIdx], vNuStepIdx);
+            vNdC1 = svld1_gather_u64index_f64(stepPg, &conv[cIdx + 1U], vNuStepIdx);
+            vNdEps = svdup_n_f64_z(stepPg, ageFracs[time + step]);
+            vNdConv = svmla_f64_z(stepPg, vNdC0, vNdEps, svsub_f64_z(stepPg, vNdC1, vNdC0));
+            vNdBlk = svmla_f64_m(stepPg, vNdBlk, vNdFwd, vNdConv);
+        }
+
+        rbdIntegralKahanAddVNdSve(pg, &vNdSum, &vNdC, vNdBlk);
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        for (tau = 1U; tau < time; ++tau) {
+            cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            vNdFwd = rbdIntegralEvalForwardBroadcastVNdSve(pg, config, tau);
+            vNdC0 = svld1_f64(pg, &conv[cIdx]);
+            vNdC1 = svld1_f64(pg, &conv[cIdx + 1U]);
+            vNdEps = svdup_n_f64_z(pg, ageFracs[tau]);
+            vNdConv = svmla_f64_z(pg, vNdC0, vNdEps, svsub_f64_z(pg, vNdC1, vNdC0));
+            rbdIntegralKahanAddMulVNdSve(pg, &vNdSum, &vNdC, vNdFwd, vNdConv);
+        }
+
+        /* Left boundary node: tau = 0 */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        vNdC0 = svld1_f64(pg, &conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            vNdC1 = svld1_f64(pg, &conv[cIdx + 1U]);
+            vNdEps = svdup_n_f64_z(pg, ageFracs[0]);
+            vNdConv = svmla_f64_z(pg, vNdC0, vNdEps, svsub_f64_z(pg, vNdC1, vNdC0));
+        }
+        else {
+            vNdConv = vNdC0;
+        }
+        vNdFwd = svmul_f64_z(pg, rbdIntegralEvalForwardBroadcastVNdSve(pg, config, 0U), svdup_n_f64(0.5));
+        rbdIntegralKahanAddMulVNdSve(pg, &vNdSum, &vNdC, vNdFwd, vNdConv);
+
+        /* Right boundary node: Lane k at tau = time + k */
+        vNuAgeIdx = svld1uw_u64(pg, &ageOffsets[time]);
+        vNdC0 = svld1_gather_u64index_f64(pg, conv, vNuAgeIdx);
+        vNdC1 = svld1_gather_u64index_f64(pg, &conv[1U], vNuAgeIdx);
+        vNdEps = svld1_f64(pg, &ageFracs[time]);
+        vNdConv = svmla_f64_z(pg, vNdC0, vNdEps, svsub_f64_z(pg, vNdC1, vNdC0));
+        vNdFwd = svmul_f64_z(pg, rbdIntegralEvalForwardVNdSve(pg, config, time), svdup_n_f64(0.5));
+        rbdIntegralKahanAddMulVNdSve(pg, &vNdSum, &vNdC, vNdFwd, vNdConv);
+
+        /* Extra internal triangular nodes at tau = time + step (step = 0 .. L - 2), weight 1.0 */
+        for (step = 0U; (step + 1U) < L; ++step) {
+            stepPg = svcmpgt_n_u64(pg, vNuBaseIdx, (uint64_t)step);
+            cIdx = (size_t)ageOffsets[time + step];
+            vNuStepIdx = svsub_n_u64_z(stepPg, vNuBaseIdx, (uint64_t)step);
+
+            vNdFwd = rbdIntegralEvalForwardBroadcastVNdSve(stepPg, config, time + step);
+            vNdC0 = svld1_gather_u64index_f64(stepPg, &conv[cIdx], vNuStepIdx);
+            vNdC1 = svld1_gather_u64index_f64(stepPg, &conv[cIdx + 1U], vNuStepIdx);
+            vNdEps = svdup_n_f64_z(stepPg, ageFracs[time + step]);
+            vNdConv = svmla_f64_z(stepPg, vNdC0, vNdEps, svsub_f64_z(stepPg, vNdC1, vNdC0));
+            rbdIntegralKahanAddMulVNdSve(stepPg, &vNdSum, &vNdC, vNdFwd, vNdConv);
+        }
+    }
+
+    /* Finalize and scale by deltaT: lanes are already [I(time) .. I(time + L - 1)] */
+    return svmul_f64_z(pg, rbdIntegralKahanFinalizeVNdSve(pg, vNdSum, vNdC), svdup_n_f64(config->deltaT));
 }
 
 

@@ -2,10 +2,8 @@
 C_SRCS += \
 ../source/riscv64/rvv/bdd_riscv64_rvv.c \
 ../source/riscv64/rvv/bridge_riscv64_rvv.c \
-../source/riscv64/rvv/cold_standby_riscv64_rvv.c \
 ../source/riscv64/rvv/failure_density_riscv64_rvv.c \
 ../source/riscv64/rvv/fft_riscv64_rvv.c \
-../source/riscv64/rvv/hot_standby_riscv64_rvv.c \
 ../source/riscv64/rvv/integral_riscv64_rvv.c \
 ../source/riscv64/rvv/koon_riscv64_rvv.c \
 ../source/riscv64/rvv/parallel_riscv64_rvv.c \
@@ -16,10 +14,8 @@ C_SRCS += \
 C_DEPS += \
 ./source/riscv64/rvv/bdd_riscv64_rvv.d \
 ./source/riscv64/rvv/bridge_riscv64_rvv.d \
-./source/riscv64/rvv/cold_standby_riscv64_rvv.d \
 ./source/riscv64/rvv/failure_density_riscv64_rvv.d \
 ./source/riscv64/rvv/fft_riscv64_rvv.d \
-./source/riscv64/rvv/hot_standby_riscv64_rvv.d \
 ./source/riscv64/rvv/integral_riscv64_rvv.d \
 ./source/riscv64/rvv/koon_riscv64_rvv.d \
 ./source/riscv64/rvv/parallel_riscv64_rvv.d \
@@ -30,10 +26,8 @@ C_DEPS += \
 OBJS_AR += \
 ./source/riscv64/rvv/bdd_riscv64_rvv.ar.o \
 ./source/riscv64/rvv/bridge_riscv64_rvv.ar.o \
-./source/riscv64/rvv/cold_standby_riscv64_rvv.ar.o \
 ./source/riscv64/rvv/failure_density_riscv64_rvv.ar.o \
 ./source/riscv64/rvv/fft_riscv64_rvv.ar.o \
-./source/riscv64/rvv/hot_standby_riscv64_rvv.ar.o \
 ./source/riscv64/rvv/integral_riscv64_rvv.ar.o \
 ./source/riscv64/rvv/koon_riscv64_rvv.ar.o \
 ./source/riscv64/rvv/parallel_riscv64_rvv.ar.o \
@@ -44,10 +38,8 @@ OBJS_AR += \
 OBJS_SO += \
 ./source/riscv64/rvv/bdd_riscv64_rvv.so.o \
 ./source/riscv64/rvv/bridge_riscv64_rvv.so.o \
-./source/riscv64/rvv/cold_standby_riscv64_rvv.so.o \
 ./source/riscv64/rvv/failure_density_riscv64_rvv.so.o \
 ./source/riscv64/rvv/fft_riscv64_rvv.so.o \
-./source/riscv64/rvv/hot_standby_riscv64_rvv.so.o \
 ./source/riscv64/rvv/integral_riscv64_rvv.so.o \
 ./source/riscv64/rvv/koon_riscv64_rvv.so.o \
 ./source/riscv64/rvv/parallel_riscv64_rvv.so.o \

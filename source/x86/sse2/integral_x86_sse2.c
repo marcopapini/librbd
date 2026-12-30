@@ -42,6 +42,8 @@ static int rbdIntegralReduceForwardV2dSse2(const double * const *factors, unsign
 static int rbdIntegralPrepareReversedV2dSse2(const double * const *factors, unsigned int numFactors, unsigned int numTimes, unsigned char alreadyReversed, double *output);
 static __m128d rbdIntegralStepV2dSse2(const struct rbdIntegralConfig *config, unsigned int time);
 static __m128d rbdIntegralStepV1dSse2(const struct rbdIntegralConfig *config, unsigned int time);
+static __m128d rbdIntegralStepAgeV2dSse2(const struct rbdIntegralConfig *config, unsigned int time);
+static __m128d rbdIntegralStepAgeV1dSse2(const struct rbdIntegralConfig *config, unsigned int time);
 
 
 /**
@@ -702,7 +704,8 @@ HIDDEN FUNCTION_TARGET("sse2") int rbdIntegralPrepareV2dSse2(
         }
 
         /* Reduce convolved multi-factors or convolved unreversed single-factor */
-        if (((srcConfig->numConvolved > 1U) ||
+        if (((srcConfig->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U) &&
+            ((srcConfig->numConvolved > 1U) ||
              ((srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) &&
             (ws->reversedScratch != NULL)) {
             alreadyRev = !!(srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
@@ -860,17 +863,32 @@ HIDDEN FUNCTION_TARGET("sse2") int rbdIntegralRangeV2dSse2(struct rbdIntegralDat
         idx = 1U;
     }
 
-    /* For each time instant to be processed (blocks of 2 time instants)... */
-    while ((idx + V2D) <= rangeEnd) {
-        /* Compute 2 consecutive convolution integrals at once */
-        _mm_storeu_pd(&output[idx], rbdIntegralStepV2dSse2(config, idx));
-        idx += V2D;
+    /* Equivalent-age path (EQUIVALENT_AGE flag set) */
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        /* For each time instant to be processed (blocks of 2 time instants)... */
+        while ((idx + V2D) <= rangeEnd) {
+            /* Compute 2 consecutive equivalent-age integrals at once */
+            _mm_storeu_pd(&output[idx], rbdIntegralStepAgeV2dSse2(config, idx));
+            idx += V2D;
+        }
+        /* Is 1 time instant remaining? */
+        if (idx < rangeEnd) {
+            /* Compute remaining equivalent-age integral */
+            _mm_store_sd(&output[idx], rbdIntegralStepAgeV1dSse2(config, idx));
+        }
     }
-
-    /* Is 1 time instant remaining? */
-    if (idx < rangeEnd) {
-        /* Compute remaining convolution integral */
-        _mm_store_sd(&output[idx], rbdIntegralStepV1dSse2(config, idx));
+    else {
+        /* For each time instant to be processed (blocks of 2 time instants)... */
+        while ((idx + V2D) <= rangeEnd) {
+            /* Compute 2 consecutive convolution integrals at once */
+            _mm_storeu_pd(&output[idx], rbdIntegralStepV2dSse2(config, idx));
+            idx += V2D;
+        }
+        /* Is 1 time instant remaining? */
+        if (idx < rangeEnd) {
+            /* Compute remaining convolution integral */
+            _mm_store_sd(&output[idx], rbdIntegralStepV1dSse2(config, idx));
+        }
     }
 
     return 0;
@@ -1684,6 +1702,342 @@ static FUNCTION_TARGET("sse2") __m128d rbdIntegralStepV1dSse2(
         /* Multiply the two products */
         v1dRight = _mm_mul_sd(v2dFwd, v2dConv);
         /* Multiply the two boundary nodes for the weight 0.5 and accumulate using Kahan summation */
+        v2dBound = _mm_mul_pd(_mm_unpacklo_pd(v1dLeft, v1dRight), v2dHalfs);
+        rbdIntegralKahanAddV2dSse2(&acc, v2dBound);
+    }
+
+    /* Horizontal compensated sum and scale by deltaT */
+    return _mm_mul_sd(rbdIntegralKahanHsumV2dSse2(&acc), _mm_load_sd(&config->deltaT));
+}
+
+/**
+ * rbdIntegralStepAgeV2dSse2
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at 2 consecutive time instants [time, time + 1] with x86 SSE2 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  at 2 consecutive time instants [time, time + 1] using linear interpolation on h_0
+ *  and internal Kahan compensated summation exploiting x86 SSE2 128bit
+ *
+ * Parameters:
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: base time instant (must be >= 1)
+ *
+ * Return (__m128d):
+ *  Computed integral values [I(time), I(time + 1)]
+ */
+static FUNCTION_TARGET("sse2") __m128d rbdIntegralStepAgeV2dSse2(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    struct rbdIntegralKahanAccV2dSse2 acc;
+    unsigned int tau;
+    unsigned int ii;
+    size_t cIdx;
+    size_t cIdx0;
+    size_t cIdx1;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+    __m128d v2dFwd;
+    __m128d v2dC0;
+    __m128d v2dC1;
+    __m128d v2dEps;
+    __m128d v2dConv;
+    __m128d v2dBlk;
+
+    /* Initialize the Kahan summation accumulator */
+    rbdIntegralKahanInitV2dSse2(&acc);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* Perform Blocked Kahan accumulation over common internal nodes tau in [1 .. time - 1] */
+        tau = 1U;
+        while ((tau + RBD_INTEGRAL_KAHAN_BLOCK) <= time) {
+            v2dBlk = v2dZeros;
+            for (ii = 0U; ii < RBD_INTEGRAL_KAHAN_BLOCK; ++ii) {
+                cIdx = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                v2dFwd = _mm_load1_pd(&fwd[tau + ii]);
+                v2dC0 = _mm_loadu_pd(&conv[cIdx]);
+                v2dC1 = _mm_loadu_pd(&conv[cIdx + 1U]);
+                v2dEps = _mm_load1_pd(&ageFracs[tau + ii]);
+                v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+                v2dBlk = _mm_add_pd(v2dBlk, _mm_mul_pd(v2dFwd, v2dConv));
+            }
+            rbdIntegralKahanAddV2dSse2(&acc, v2dBlk);
+            tau += RBD_INTEGRAL_KAHAN_BLOCK;
+        }
+        if (tau < time) {
+            v2dBlk = v2dZeros;
+            for (; tau < time; ++tau) {
+                cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                v2dFwd = _mm_load1_pd(&fwd[tau]);
+                v2dC0 = _mm_loadu_pd(&conv[cIdx]);
+                v2dC1 = _mm_loadu_pd(&conv[cIdx + 1U]);
+                v2dEps = _mm_load1_pd(&ageFracs[tau]);
+                v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+                v2dBlk = _mm_add_pd(v2dBlk, _mm_mul_pd(v2dFwd, v2dConv));
+            }
+            rbdIntegralKahanAddV2dSse2(&acc, v2dBlk);
+        }
+
+        /* Left boundary node: tau = 0, weight 0.5 on both lanes */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        v2dC0 = _mm_loadu_pd(&conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            v2dC1 = _mm_loadu_pd(&conv[cIdx + 1U]);
+            v2dEps = _mm_load1_pd(&ageFracs[0]);
+            v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+        }
+        else {
+            v2dConv = v2dC0;
+        }
+        v2dBlk = _mm_mul_pd(_mm_load1_pd(&fwd[0]), v2dConv);
+
+        /* Right boundary node: Lane 0 at tau = time, Lane 1 at tau = time + 1, weight 0.5 */
+        cIdx0 = (size_t)ageOffsets[time];
+        cIdx1 = (size_t)ageOffsets[time + 1U];
+        v2dC0 = _mm_set_pd(conv[cIdx1], conv[cIdx0]);
+        v2dC1 = _mm_set_pd(conv[cIdx1 + 1U], conv[cIdx0 + 1U]);
+        v2dEps = _mm_loadu_pd(&ageFracs[time]);
+        v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+        v2dBlk = _mm_add_pd(v2dBlk, _mm_mul_pd(_mm_loadu_pd(&fwd[time]), v2dConv));
+
+        /* Scale external nodes by trapezoidal weight 0.5 */
+        v2dBlk = _mm_mul_pd(v2dBlk, v2dHalfs);
+
+        /* Extra internal node for Lane 1 (I(time + 1)) at tau = time: weight 1.0 */
+        v2dC0 = _mm_load_sd(&conv[cIdx0 + 1U]);
+        v2dC1 = _mm_load_sd(&conv[cIdx0 + 2U]);
+        v2dEps = _mm_load_sd(&ageFracs[time]);
+        v2dConv = _mm_add_sd(v2dC0, _mm_mul_sd(v2dEps, _mm_sub_sd(v2dC1, v2dC0)));
+        v2dFwd = _mm_load_sd(&fwd[time]);
+        v2dBlk = _mm_add_pd(v2dBlk, _mm_unpacklo_pd(v2dZeros, _mm_mul_sd(v2dFwd, v2dConv)));
+
+        rbdIntegralKahanAddV2dSse2(&acc, v2dBlk);
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        for (tau = 1U; tau < time; ++tau) {
+            cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            v2dFwd = rbdIntegralEvalForwardBroadcastV2dSse2(config, tau);
+            v2dC0 = _mm_loadu_pd(&conv[cIdx]);
+            v2dC1 = _mm_loadu_pd(&conv[cIdx + 1U]);
+            v2dEps = _mm_load1_pd(&ageFracs[tau]);
+            v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+            rbdIntegralKahanAddV2dSse2(&acc, _mm_mul_pd(v2dFwd, v2dConv));
+        }
+
+        /* Left boundary node: tau = 0 */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        v2dC0 = _mm_loadu_pd(&conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            v2dC1 = _mm_loadu_pd(&conv[cIdx + 1U]);
+            v2dEps = _mm_load1_pd(&ageFracs[0]);
+            v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+        }
+        else {
+            v2dConv = v2dC0;
+        }
+        v2dFwd = _mm_mul_pd(rbdIntegralEvalForwardBroadcastV2dSse2(config, 0U), v2dHalfs);
+        rbdIntegralKahanAddV2dSse2(&acc, _mm_mul_pd(v2dFwd, v2dConv));
+
+        /* Right boundary node: Lane 0 at tau = time, Lane 1 at tau = time + 1 */
+        cIdx0 = (size_t)ageOffsets[time];
+        cIdx1 = (size_t)ageOffsets[time + 1U];
+        v2dC0 = _mm_set_pd(conv[cIdx1], conv[cIdx0]);
+        v2dC1 = _mm_set_pd(conv[cIdx1 + 1U], conv[cIdx0 + 1U]);
+        v2dEps = _mm_loadu_pd(&ageFracs[time]);
+        v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+        v2dFwd = _mm_mul_pd(rbdIntegralEvalForwardV2dSse2(config, time), v2dHalfs);
+        rbdIntegralKahanAddV2dSse2(&acc, _mm_mul_pd(v2dFwd, v2dConv));
+
+        /* Extra internal node for Lane 1 (I(time + 1)) at tau = time */
+        v2dC0 = _mm_load_sd(&conv[cIdx0 + 1U]);
+        v2dC1 = _mm_load_sd(&conv[cIdx0 + 2U]);
+        v2dEps = _mm_load_sd(&ageFracs[time]);
+        v2dConv = _mm_add_sd(v2dC0, _mm_mul_sd(v2dEps, _mm_sub_sd(v2dC1, v2dC0)));
+        v2dFwd = rbdIntegralEvalForwardV1dSse2(config, time);
+        rbdIntegralKahanAddV2dSse2(&acc, _mm_unpacklo_pd(v2dZeros, _mm_mul_sd(v2dFwd, v2dConv)));
+    }
+
+    /* Finalize and scale by deltaT: lanes are already [I(time), I(time + 1)] */
+    return _mm_mul_pd(rbdIntegralKahanFinalizeV2dSse2(&acc), _mm_load1_pd(&config->deltaT));
+}
+
+/**
+ * rbdIntegralStepAgeV1dSse2
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at a single time instant with x86 SSE2 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  using linear interpolation on h_0 and internal Kahan compensated summation
+ *  exploiting x86 SSE2 128bit (2 tau nodes in parallel + horizontal compensated reduction)
+ *
+ * Parameters:
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: current time instant (must be >= 1)
+ *
+ * Return (__m128d):
+ *  Computed integral value in low lane
+ */
+static FUNCTION_TARGET("sse2") __m128d rbdIntegralStepAgeV1dSse2(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    struct rbdIntegralKahanAccV2dSse2 acc;
+    unsigned int tau;
+    unsigned int ii;
+    size_t cIdx0;
+    size_t cIdx1;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+    __m128d v2dFwd;
+    __m128d v2dC0;
+    __m128d v2dC1;
+    __m128d v2dEps;
+    __m128d v2dConv;
+    __m128d v2dBlk;
+    __m128d v2dBound;
+    __m128d v1dLeft;
+    __m128d v1dRight;
+
+    /* Initialize the Kahan summation accumulator */
+    rbdIntegralKahanInitV2dSse2(&acc);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    tau = 1U;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* For each internal time instant inside a full Kahan Block... */
+        while ((tau + (RBD_INTEGRAL_KAHAN_BLOCK * V2D)) <= time) {
+            v2dBlk = v2dZeros;
+            for (ii = 0U; ii < (RBD_INTEGRAL_KAHAN_BLOCK * V2D); ii += V2D) {
+                cIdx0 = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                cIdx1 = (size_t)(time - (tau + ii + 1U)) + (size_t)ageOffsets[tau + ii + 1U];
+                v2dFwd = _mm_loadu_pd(&fwd[tau + ii]);
+                v2dC0 = _mm_set_pd(conv[cIdx1], conv[cIdx0]);
+                v2dC1 = _mm_set_pd(conv[cIdx1 + 1U], conv[cIdx0 + 1U]);
+                v2dEps = _mm_loadu_pd(&ageFracs[tau + ii]);
+                v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+                v2dBlk = _mm_add_pd(v2dBlk, _mm_mul_pd(v2dFwd, v2dConv));
+            }
+            rbdIntegralKahanAddV2dSse2(&acc, v2dBlk);
+            tau += (RBD_INTEGRAL_KAHAN_BLOCK * V2D);
+        }
+
+        /* Is at least 1 internal time instant remaining? */
+        if (tau < time) {
+            v2dBlk = v2dZeros;
+            while ((tau + V2D) <= time) {
+                cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                cIdx1 = (size_t)(time - (tau + 1U)) + (size_t)ageOffsets[tau + 1U];
+                v2dFwd = _mm_loadu_pd(&fwd[tau]);
+                v2dC0 = _mm_set_pd(conv[cIdx1], conv[cIdx0]);
+                v2dC1 = _mm_set_pd(conv[cIdx1 + 1U], conv[cIdx0 + 1U]);
+                v2dEps = _mm_loadu_pd(&ageFracs[tau]);
+                v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+                v2dBlk = _mm_add_pd(v2dBlk, _mm_mul_pd(v2dFwd, v2dConv));
+                tau += V2D;
+            }
+            if (tau < time) {
+                cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                v2dFwd = _mm_load_sd(&fwd[tau]);
+                v2dC0 = _mm_load_sd(&conv[cIdx0]);
+                v2dC1 = _mm_load_sd(&conv[cIdx0 + 1U]);
+                v2dEps = _mm_load_sd(&ageFracs[tau]);
+                v2dConv = _mm_add_sd(v2dC0, _mm_mul_sd(v2dEps, _mm_sub_sd(v2dC1, v2dC0)));
+                v2dBlk = _mm_add_sd(v2dBlk, _mm_mul_sd(v2dFwd, v2dConv));
+            }
+            rbdIntegralKahanAddV2dSse2(&acc, v2dBlk);
+        }
+
+        /* External boundary nodes: Lane 0 = tau = 0, Lane 1 = tau = time, weight 0.5 */
+        cIdx0 = (size_t)time + (size_t)ageOffsets[0];
+        v1dLeft = _mm_load_sd(&conv[cIdx0]);
+        if (ageFracs[0] != 0.0) {
+            v1dLeft = _mm_add_sd(v1dLeft, _mm_mul_sd(_mm_load_sd(&ageFracs[0]), _mm_sub_sd(_mm_load_sd(&conv[cIdx0 + 1U]), v1dLeft)));
+        }
+        cIdx1 = (size_t)ageOffsets[time];
+        v1dRight = _mm_load_sd(&conv[cIdx1]);
+        v1dRight = _mm_add_sd(v1dRight, _mm_mul_sd(_mm_load_sd(&ageFracs[time]), _mm_sub_sd(_mm_load_sd(&conv[cIdx1 + 1U]), v1dRight)));
+
+        v2dFwd = _mm_unpacklo_pd(_mm_load_sd(&fwd[0]), _mm_load_sd(&fwd[time]));
+        v2dConv = _mm_unpacklo_pd(v1dLeft, v1dRight);
+        v2dBound = _mm_mul_pd(v2dFwd, v2dConv);
+        rbdIntegralKahanAddV2dSse2(&acc, _mm_mul_pd(v2dBound, v2dHalfs));
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        while ((tau + V2D) <= time) {
+            cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            cIdx1 = (size_t)(time - (tau + 1U)) + (size_t)ageOffsets[tau + 1U];
+            v2dFwd = rbdIntegralEvalForwardV2dSse2(config, tau);
+            v2dC0 = _mm_set_pd(conv[cIdx1], conv[cIdx0]);
+            v2dC1 = _mm_set_pd(conv[cIdx1 + 1U], conv[cIdx0 + 1U]);
+            v2dEps = _mm_loadu_pd(&ageFracs[tau]);
+            v2dConv = _mm_add_pd(v2dC0, _mm_mul_pd(v2dEps, _mm_sub_pd(v2dC1, v2dC0)));
+            rbdIntegralKahanAddV2dSse2(&acc, _mm_mul_pd(v2dFwd, v2dConv));
+            tau += V2D;
+        }
+        if (tau < time) {
+            cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            v2dFwd = rbdIntegralEvalForwardV1dSse2(config, tau);
+            v2dC0 = _mm_load_sd(&conv[cIdx0]);
+            v2dC1 = _mm_load_sd(&conv[cIdx0 + 1U]);
+            v2dEps = _mm_load_sd(&ageFracs[tau]);
+            v2dConv = _mm_add_sd(v2dC0, _mm_mul_sd(v2dEps, _mm_sub_sd(v2dC1, v2dC0)));
+            rbdIntegralKahanAddV1dSse2(&acc, _mm_mul_sd(v2dFwd, v2dConv));
+        }
+
+        /* External boundary nodes: Lane 0 = tau = 0, Lane 1 = tau = time, weight 0.5 */
+        cIdx0 = (size_t)time + (size_t)ageOffsets[0];
+        v1dLeft = _mm_load_sd(&conv[cIdx0]);
+        if (ageFracs[0] != 0.0) {
+            v1dLeft = _mm_add_sd(v1dLeft, _mm_mul_sd(_mm_load_sd(&ageFracs[0]), _mm_sub_sd(_mm_load_sd(&conv[cIdx0 + 1U]), v1dLeft)));
+        }
+        v1dLeft = _mm_mul_sd(rbdIntegralEvalForwardV1dSse2(config, 0U), v1dLeft);
+
+        cIdx1 = (size_t)ageOffsets[time];
+        v1dRight = _mm_load_sd(&conv[cIdx1]);
+        v1dRight = _mm_add_sd(v1dRight, _mm_mul_sd(_mm_load_sd(&ageFracs[time]), _mm_sub_sd(_mm_load_sd(&conv[cIdx1 + 1U]), v1dRight)));
+        v1dRight = _mm_mul_sd(rbdIntegralEvalForwardV1dSse2(config, time), v1dRight);
+
         v2dBound = _mm_mul_pd(_mm_unpacklo_pd(v1dLeft, v1dRight), v2dHalfs);
         rbdIntegralKahanAddV2dSse2(&acc, v2dBound);
     }

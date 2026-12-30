@@ -26,25 +26,4 @@
 #include "../include/rbd.h"
 
 
-/**
- * Data used during RBD Hot Stand-by computation
- */
-struct rbdHotStandbyData
-{
-    unsigned char batchIdx;             /* Index of work batch */
-    unsigned int numCores;              /* Number of threads in SMP system */
-    double *primaryReliability;         /* Reliability of Primary RBD system (array) */
-    double *standbyReliability;         /* Reliability of Stand-by RBD system (array) */
-    double *output;                     /* Array of computed reliabilities */
-    unsigned int numTimes;              /* Number of time instants to compute T */
-};
-
-
-/* Platform-generic and platform-specific functions */
-int rbdHotStandbyWorker(void *arg);
-
-/* Platform-generic functions */
-int rbdHotStandbyWorkerNoarch(struct rbdHotStandbyData *data);
-
-
 #endif /* HOT_STANDBY_H_ */

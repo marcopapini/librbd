@@ -11,7 +11,8 @@ C_SRCS += \
 ../source/pdep.c \
 ../source/reliability.c \
 ../source/seq.c \
-../source/series.c 
+../source/series.c \
+../source/warm_standby.c 
 
 C_DEPS += \
 ./source/bdd.d \
@@ -25,7 +26,8 @@ C_DEPS += \
 ./source/pdep.d \
 ./source/reliability.d \
 ./source/seq.d \
-./source/series.d 
+./source/series.d \
+./source/warm_standby.d 
 
 OBJS_AR += \
 ./source/bdd.ar.o \
@@ -39,7 +41,8 @@ OBJS_AR += \
 ./source/pdep.ar.o \
 ./source/reliability.ar.o \
 ./source/seq.ar.o \
-./source/series.ar.o 
+./source/series.ar.o \
+./source/warm_standby.ar.o 
 
 OBJS_SO += \
 ./source/bdd.so.o \
@@ -53,7 +56,8 @@ OBJS_SO += \
 ./source/pdep.so.o \
 ./source/reliability.so.o \
 ./source/seq.so.o \
-./source/series.so.o 
+./source/series.so.o \
+./source/warm_standby.so.o 
 
 
 # Each subdirectory must supply rules for building sources it contributes

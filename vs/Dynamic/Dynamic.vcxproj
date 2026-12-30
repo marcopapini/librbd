@@ -47,10 +47,8 @@
     <ClInclude Include="..\..\include\rbdbdd.h" />
     <ClInclude Include="..\..\source\aarch64\bdd_aarch64.h" />
     <ClInclude Include="..\..\source\aarch64\bridge_aarch64.h" />
-    <ClInclude Include="..\..\source\aarch64\cold_standby_aarch64.h" />
     <ClInclude Include="..\..\source\aarch64\failure_density_aarch64.h" />
     <ClInclude Include="..\..\source\aarch64\fft_aarch64.h" />
-    <ClInclude Include="..\..\source\aarch64\hot_standby_aarch64.h" />
     <ClInclude Include="..\..\source\aarch64\integral_aarch64.h" />
     <ClInclude Include="..\..\source\aarch64\koon_aarch64.h" />
     <ClInclude Include="..\..\source\aarch64\parallel_aarch64.h" />
@@ -59,10 +57,8 @@
     <ClInclude Include="..\..\source\aarch64\series_aarch64.h" />
     <ClInclude Include="..\..\source\amd64\bdd_amd64.h" />
     <ClInclude Include="..\..\source\amd64\bridge_amd64.h" />
-    <ClInclude Include="..\..\source\amd64\cold_standby_amd64.h" />
     <ClInclude Include="..\..\source\amd64\failure_density_amd64.h" />
     <ClInclude Include="..\..\source\amd64\fft_amd64.h" />
-    <ClInclude Include="..\..\source\amd64\hot_standby_amd64.h" />
     <ClInclude Include="..\..\source\amd64\integral_amd64.h" />
     <ClInclude Include="..\..\source\amd64\koon_amd64.h" />
     <ClInclude Include="..\..\source\amd64\parallel_amd64.h" />
@@ -93,10 +89,8 @@
     <ClInclude Include="..\..\source\pdep.h" />
     <ClInclude Include="..\..\source\power8\bdd_power8.h" />
     <ClInclude Include="..\..\source\power8\bridge_power8.h" />
-    <ClInclude Include="..\..\source\power8\cold_standby_power8.h" />
     <ClInclude Include="..\..\source\power8\failure_density_power8.h" />
     <ClInclude Include="..\..\source\power8\fft_power8.h" />
-    <ClInclude Include="..\..\source\power8\hot_standby_power8.h" />
     <ClInclude Include="..\..\source\power8\integral_power8.h" />
     <ClInclude Include="..\..\source\power8\koon_power8.h" />
     <ClInclude Include="..\..\source\power8\parallel_power8.h" />
@@ -106,10 +100,8 @@
     <ClInclude Include="..\..\source\reliability.h" />
     <ClInclude Include="..\..\source\riscv64\bdd_riscv64.h" />
     <ClInclude Include="..\..\source\riscv64\bridge_riscv64.h" />
-    <ClInclude Include="..\..\source\riscv64\cold_standby_riscv64.h" />
     <ClInclude Include="..\..\source\riscv64\failure_density_riscv64.h" />
     <ClInclude Include="..\..\source\riscv64\fft_riscv64.h" />
-    <ClInclude Include="..\..\source\riscv64\hot_standby_riscv64.h" />
     <ClInclude Include="..\..\source\riscv64\integral_riscv64.h" />
     <ClInclude Include="..\..\source\riscv64\koon_riscv64.h" />
     <ClInclude Include="..\..\source\riscv64\parallel_riscv64.h" />
@@ -119,12 +111,11 @@
     <ClInclude Include="..\..\source\riscv64\series_riscv64.h" />
     <ClInclude Include="..\..\source\seq.h" />
     <ClInclude Include="..\..\source\series.h" />
+    <ClInclude Include="..\..\source\warm_standby.h" />
     <ClInclude Include="..\..\source\x86\bdd_x86.h" />
     <ClInclude Include="..\..\source\x86\bridge_x86.h" />
-    <ClInclude Include="..\..\source\x86\cold_standby_x86.h" />
     <ClInclude Include="..\..\source\x86\failure_density_x86.h" />
     <ClInclude Include="..\..\source\x86\fft_x86.h" />
-    <ClInclude Include="..\..\source\x86\hot_standby_x86.h" />
     <ClInclude Include="..\..\source\x86\integral_x86.h" />
     <ClInclude Include="..\..\source\x86\koon_x86.h" />
     <ClInclude Include="..\..\source\x86\parallel_x86.h" />
@@ -138,10 +129,8 @@
       <PreprocessToFile Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</PreprocessToFile>
       <PreprocessToFile Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</PreprocessToFile>
     </ClCompile>
-    <ClCompile Include="..\..\source\aarch64\cold_standby_aarch64.c" />
     <ClCompile Include="..\..\source\aarch64\failure_density_aarch64.c" />
     <ClCompile Include="..\..\source\aarch64\fft_aarch64.c" />
-    <ClCompile Include="..\..\source\aarch64\hot_standby_aarch64.c" />
     <ClCompile Include="..\..\source\aarch64\integral_aarch64.c" />
     <ClCompile Include="..\..\source\aarch64\koon_aarch64.c" />
     <ClCompile Include="..\..\source\aarch64\neon\bdd_aarch64_neon.c">
@@ -168,18 +157,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
     </ClCompile>
-    <ClCompile Include="..\..\source\aarch64\neon\cold_standby_aarch64_neon.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-    </ClCompile>
     <ClCompile Include="..\..\source\aarch64\neon\failure_density_aarch64_neon.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
@@ -203,18 +180,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-    </ClCompile>
-    <ClCompile Include="..\..\source\aarch64\neon\hot_standby_aarch64_neon.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
     </ClCompile>
     <ClCompile Include="..\..\source\aarch64\neon\integral_aarch64_neon.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv80</EnableEnhancedInstructionSet>
@@ -315,18 +280,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
     </ClCompile>
-    <ClCompile Include="..\..\source\aarch64\sve\cold_standby_aarch64_sve.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-    </ClCompile>
     <ClCompile Include="..\..\source\aarch64\sve\failure_density_aarch64_sve.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
@@ -350,18 +303,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-    </ClCompile>
-    <ClCompile Include="..\..\source\aarch64\sve\hot_standby_aarch64_sve.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
     </ClCompile>
     <ClCompile Include="..\..\source\aarch64\sve\integral_aarch64_sve.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">CPUExtensionRequirementsARMv82</EnableEnhancedInstructionSet>
@@ -489,28 +430,6 @@
       <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">VectorLength512</EnableVectorLength>
       <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VectorLength512</EnableVectorLength>
     </ClCompile>
-    <ClCompile Include="..\..\source\amd64\avx512f\cold_standby_amd64_avx512f.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">VectorLength512</EnableVectorLength>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VectorLength512</EnableVectorLength>
-    </ClCompile>
     <ClCompile Include="..\..\source\amd64\avx512f\failure_density_amd64_avx512f.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
@@ -553,28 +472,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
       <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">VectorLength512</EnableVectorLength>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VectorLength512</EnableVectorLength>
-    </ClCompile>
-    <ClCompile Include="..\..\source\amd64\avx512f\hot_standby_amd64_avx512f.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|x64'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">VectorLength512</EnableVectorLength>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions512</EnableEnhancedInstructionSet>
-      <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">VectorLength512</EnableVectorLength>
       <EnableVectorLength Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">VectorLength512</EnableVectorLength>
     </ClCompile>
     <ClCompile Include="..\..\source\amd64\avx512f\integral_amd64_avx512f.c">
@@ -721,18 +618,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
     </ClCompile>
-    <ClCompile Include="..\..\source\amd64\avx\cold_standby_amd64_avx.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-    </ClCompile>
     <ClCompile Include="..\..\source\amd64\avx\failure_density_amd64_avx.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
@@ -756,18 +641,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-    </ClCompile>
-    <ClCompile Include="..\..\source\amd64\avx\hot_standby_amd64_avx.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
     </ClCompile>
     <ClCompile Include="..\..\source\amd64\avx\integral_amd64_avx.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions</EnableEnhancedInstructionSet>
@@ -841,7 +714,6 @@
     </ClCompile>
     <ClCompile Include="..\..\source\amd64\bdd_amd64.c" />
     <ClCompile Include="..\..\source\amd64\bridge_amd64.c" />
-    <ClCompile Include="..\..\source\amd64\cold_standby_amd64.c" />
     <ClCompile Include="..\..\source\amd64\failure_density_amd64.c" />
     <ClCompile Include="..\..\source\amd64\fft_amd64.c" />
     <ClCompile Include="..\..\source\amd64\fma3\bdd_amd64_fma3.c">
@@ -879,18 +751,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-    </ClCompile>
-    <ClCompile Include="..\..\source\amd64\fma3\hot_standby_amd64_fma3.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
     <ClCompile Include="..\..\source\amd64\fma3\integral_amd64_fma3.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
@@ -938,7 +798,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">AdvancedVectorExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
-    <ClCompile Include="..\..\source\amd64\hot_standby_amd64.c" />
     <ClCompile Include="..\..\source\amd64\integral_amd64.c" />
     <ClCompile Include="..\..\source\amd64\koon_amd64.c" />
     <ClCompile Include="..\..\source\amd64\parallel_amd64.c" />
@@ -962,10 +821,8 @@
     <ClCompile Include="..\..\source\koon.c" />
     <ClCompile Include="..\..\source\noarch\bdd_noarch.c" />
     <ClCompile Include="..\..\source\noarch\bridge_noarch.c" />
-    <ClCompile Include="..\..\source\noarch\cold_standby_noarch.c" />
     <ClCompile Include="..\..\source\noarch\failure_density_noarch.c" />
     <ClCompile Include="..\..\source\noarch\fft_noarch.c" />
-    <ClCompile Include="..\..\source\noarch\hot_standby_noarch.c" />
     <ClCompile Include="..\..\source\noarch\integral_noarch.c">
       <FloatingPointModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Strict</FloatingPointModel>
       <FloatingPointModel Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">Strict</FloatingPointModel>
@@ -991,10 +848,8 @@
     <ClCompile Include="..\..\source\pdep.c" />
     <ClCompile Include="..\..\source\power8\bdd_power8.c" />
     <ClCompile Include="..\..\source\power8\bridge_power8.c" />
-    <ClCompile Include="..\..\source\power8\cold_standby_power8.c" />
     <ClCompile Include="..\..\source\power8\failure_density_power8.c" />
     <ClCompile Include="..\..\source\power8\fft_power8.c" />
-    <ClCompile Include="..\..\source\power8\hot_standby_power8.c" />
     <ClCompile Include="..\..\source\power8\integral_power8.c" />
     <ClCompile Include="..\..\source\power8\koon_power8.c" />
     <ClCompile Include="..\..\source\power8\parallel_power8.c" />
@@ -1003,10 +858,8 @@
     <ClCompile Include="..\..\source\power8\series_power8.c" />
     <ClCompile Include="..\..\source\power8\vsx\bdd_power8_vsx.c" />
     <ClCompile Include="..\..\source\power8\vsx\bridge_power8_vsx.c" />
-    <ClCompile Include="..\..\source\power8\vsx\cold_standby_power8_vsx.c" />
     <ClCompile Include="..\..\source\power8\vsx\failure_density_power8_vsx.c" />
     <ClCompile Include="..\..\source\power8\vsx\fft_power8_vsx.c" />
-    <ClCompile Include="..\..\source\power8\vsx\hot_standby_power8_vsx.c" />
     <ClCompile Include="..\..\source\power8\vsx\integral_power8_vsx.c">
       <FloatingPointModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Strict</FloatingPointModel>
       <FloatingPointModel Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">Strict</FloatingPointModel>
@@ -1026,10 +879,8 @@
     <ClCompile Include="..\..\source\reliability.c" />
     <ClCompile Include="..\..\source\riscv64\bdd_riscv64.c" />
     <ClCompile Include="..\..\source\riscv64\bridge_riscv64.c" />
-    <ClCompile Include="..\..\source\riscv64\cold_standby_riscv64.c" />
     <ClCompile Include="..\..\source\riscv64\failure_density_riscv64.c" />
     <ClCompile Include="..\..\source\riscv64\fft_riscv64.c" />
-    <ClCompile Include="..\..\source\riscv64\hot_standby_riscv64.c" />
     <ClCompile Include="..\..\source\riscv64\integral_riscv64.c" />
     <ClCompile Include="..\..\source\riscv64\koon_riscv64.c" />
     <ClCompile Include="..\..\source\riscv64\parallel_riscv64.c" />
@@ -1037,10 +888,8 @@
     <ClCompile Include="..\..\source\riscv64\reliability_riscv64.c" />
     <ClCompile Include="..\..\source\riscv64\rvv\bdd_riscv64_rvv.c" />
     <ClCompile Include="..\..\source\riscv64\rvv\bridge_riscv64_rvv.c" />
-    <ClCompile Include="..\..\source\riscv64\rvv\cold_standby_riscv64_rvv.c" />
     <ClCompile Include="..\..\source\riscv64\rvv\failure_density_riscv64_rvv.c" />
     <ClCompile Include="..\..\source\riscv64\rvv\fft_riscv64_rvv.c" />
-    <ClCompile Include="..\..\source\riscv64\rvv\hot_standby_riscv64_rvv.c" />
     <ClCompile Include="..\..\source\riscv64\rvv\integral_riscv64_rvv.c">
       <FloatingPointModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Strict</FloatingPointModel>
       <FloatingPointModel Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">Strict</FloatingPointModel>
@@ -1061,12 +910,11 @@
     <ClCompile Include="..\..\source\riscv64\series_riscv64.c" />
     <ClCompile Include="..\..\source\seq.c" />
     <ClCompile Include="..\..\source\series.c" />
+    <ClCompile Include="..\..\source\warm_standby.c" />
     <ClCompile Include="..\..\source\x86\bdd_x86.c" />
     <ClCompile Include="..\..\source\x86\bridge_x86.c" />
-    <ClCompile Include="..\..\source\x86\cold_standby_x86.c" />
     <ClCompile Include="..\..\source\x86\failure_density_x86.c" />
     <ClCompile Include="..\..\source\x86\fft_x86.c" />
-    <ClCompile Include="..\..\source\x86\hot_standby_x86.c" />
     <ClCompile Include="..\..\source\x86\integral_x86.c" />
     <ClCompile Include="..\..\source\x86\koon_x86.c" />
     <ClCompile Include="..\..\source\x86\parallel_x86.c" />
@@ -1098,18 +946,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
-    <ClCompile Include="..\..\source\x86\sse2\cold_standby_x86_sse2.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-    </ClCompile>
     <ClCompile Include="..\..\source\x86\sse2\failure_density_x86_sse2.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
@@ -1123,18 +959,6 @@
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
     </ClCompile>
     <ClCompile Include="..\..\source\x86\sse2\fft_x86_sse2.c">
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-      <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
-    </ClCompile>
-    <ClCompile Include="..\..\source\x86\sse2\hot_standby_x86_sse2.c">
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|x64'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Debug|ARM64EC'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
       <EnableEnhancedInstructionSet Condition="'$(Configuration)|$(Platform)'=='Release|ARM64EC'">StreamingSIMDExtensions2</EnableEnhancedInstructionSet>

@@ -33,6 +33,7 @@ typedef struct rbdIntegralCarry rbdIntegralKahanAccS1d;
 static int rbdIntegralReduceForwardS1d(const double * const *factors, unsigned int numFactors, unsigned int numTimes, double *output);
 static int rbdIntegralPrepareReversedS1d(const double * const *factors, unsigned int numFactors, unsigned int numTimes, unsigned char alreadyReversed, double *output);
 static double rbdIntegralStepS1d(const struct rbdIntegralConfig *config, unsigned int time);
+static double rbdIntegralStepAgeS1d(const struct rbdIntegralConfig *config, unsigned int time);
 
 
 /**
@@ -524,7 +525,8 @@ HIDDEN int rbdIntegralPrepareS1dNoarch(
         }
 
         /* Reduce convolved multi-factors or convolved unreversed single-factor */
-        if (((srcConfig->numConvolved > 1U) ||
+        if (((srcConfig->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U) &&
+            ((srcConfig->numConvolved > 1U) ||
              ((srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) &&
             (ws->reversedScratch != NULL)) {
             alreadyRev = !!(srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
@@ -652,9 +654,18 @@ HIDDEN int rbdIntegralRangeS1dNoarch(struct rbdIntegralData *data)
         idx = 1U;
     }
 
-    /* Compute the convolution integral for each increasing right-most bound */
-    for (; idx < rangeEnd; ++idx) {
-        output[idx] = rbdIntegralStepS1d(config, idx);
+    /* Is the convolution integral with equivalent age evaluation? */
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        /* Compute the equivalent-age integral */
+        for (; idx < rangeEnd; ++idx) {
+            output[idx] = rbdIntegralStepAgeS1d(config, idx);
+        }
+    }
+    else {
+        /* Compute the convolution integral */
+        for (; idx < rangeEnd; ++idx) {
+            output[idx] = rbdIntegralStepS1d(config, idx);
+        }
     }
 
     return 0;
@@ -1180,6 +1191,123 @@ static double rbdIntegralStepS1d(const struct rbdIntegralConfig *config, unsigne
         s1dProd = rbdIntegralEvalForwardS1d(config, time) *
                   rbdIntegralEvalConvolvedS1d(config, time, time);
         /* Add the product to the scalar Kahan accumulator, with weight 0.5 (external node) */
+        rbdIntegralKahanAddS1d(&acc, 0.5 * s1dProd);
+    }
+
+    return rbdIntegralKahanFinalizeS1d(&acc) * config->deltaT;
+}
+
+/**
+ * rbdIntegralStepAgeS1d
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at a time instant
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  using linear interpolation on h_0 and internal Kahan compensated summation
+ *
+ * Parameters:
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: current time instant (must be >= 1)
+ *
+ * Return (double):
+ *  Computed integral value
+ */
+static double rbdIntegralStepAgeS1d(const struct rbdIntegralConfig *config, unsigned int time)
+{
+    rbdIntegralKahanAccS1d acc;
+    unsigned int tau;
+    unsigned int ii;
+    size_t cIdx;
+    double s1dC0;
+    double s1dConv;
+    double s1dProd;
+    double s1dBlk;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+
+    rbdIntegralKahanInitS1d(&acc);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* Perform Blocked Kahan accumulation over internal nodes tau in [1 .. time - 1] */
+        tau = 1U;
+        while ((tau + RBD_INTEGRAL_KAHAN_BLOCK) <= time) {
+            s1dBlk = 0.0;
+            for (ii = 0U; ii < RBD_INTEGRAL_KAHAN_BLOCK; ++ii) {
+                cIdx = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                s1dC0 = conv[cIdx];
+                s1dConv = s1dC0 + (ageFracs[tau + ii] * (conv[cIdx + 1U] - s1dC0));
+                s1dBlk += fwd[tau + ii] * s1dConv;
+            }
+            rbdIntegralKahanAddS1d(&acc, s1dBlk);
+            tau += RBD_INTEGRAL_KAHAN_BLOCK;
+        }
+        if (tau < time) {
+            s1dBlk = 0.0;
+            for (; tau < time; ++tau) {
+                cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                s1dC0 = conv[cIdx];
+                s1dConv = s1dC0 + (ageFracs[tau] * (conv[cIdx + 1U] - s1dC0));
+                s1dBlk += fwd[tau] * s1dConv;
+            }
+            rbdIntegralKahanAddS1d(&acc, s1dBlk);
+        }
+
+        /* Left boundary node: tau = 0 */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        s1dC0 = conv[cIdx];
+        s1dConv = (ageFracs[0] != 0.0) ? (s1dC0 + (ageFracs[0] * (conv[cIdx + 1U] - s1dC0))) : s1dC0;
+        s1dBlk = fwd[0] * s1dConv;
+
+        /* Right boundary node: tau = time */
+        cIdx = (size_t)ageOffsets[time];
+        s1dC0 = conv[cIdx];
+        s1dConv = s1dC0 + (ageFracs[time] * (conv[cIdx + 1U] - s1dC0));
+        s1dBlk += fwd[time] * s1dConv;
+
+        /* Add external nodes with trapezoidal weight 0.5 */
+        rbdIntegralKahanAddS1d(&acc, 0.5 * s1dBlk);
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        for (tau = 1U; tau < time; ++tau) {
+            cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            s1dC0 = conv[cIdx];
+            s1dConv = s1dC0 + (ageFracs[tau] * (conv[cIdx + 1U] - s1dC0));
+            s1dProd = rbdIntegralEvalForwardS1d(config, tau) * s1dConv;
+            rbdIntegralKahanAddS1d(&acc, s1dProd);
+        }
+
+        /* Left boundary node: tau = 0 */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        s1dC0 = conv[cIdx];
+        s1dConv = (ageFracs[0] != 0.0) ? (s1dC0 + (ageFracs[0] * (conv[cIdx + 1U] - s1dC0))) : s1dC0;
+        s1dProd = rbdIntegralEvalForwardS1d(config, 0U) * s1dConv;
+        rbdIntegralKahanAddS1d(&acc, 0.5 * s1dProd);
+
+        /* Right boundary node: tau = time */
+        cIdx = (size_t)ageOffsets[time];
+        s1dC0 = conv[cIdx];
+        s1dConv = s1dC0 + (ageFracs[time] * (conv[cIdx + 1U] - s1dC0));
+        s1dProd = rbdIntegralEvalForwardS1d(config, time) * s1dConv;
         rbdIntegralKahanAddS1d(&acc, 0.5 * s1dProd);
     }
 

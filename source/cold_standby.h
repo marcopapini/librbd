@@ -26,24 +26,4 @@
 #include "../include/rbd.h"
 
 
-/**
- * Data used during RBD Cold Stand-by computation
- */
-struct rbdColdStandbyData
-{
-    unsigned char batchIdx;             /* Index of work batch */
-    unsigned int numCores;              /* Number of threads in SMP system */
-    double *primaryReliability;         /* Reliability of Primary RBD system (array) */
-    double *output;                     /* Array of computed reliabilities */
-    unsigned int numTimes;              /* Number of time instants to compute T */
-};
-
-
-/* Platform-generic and platform-specific functions */
-int rbdColdStandbyWorker(void *arg);
-
-/* Platform-generic functions */
-int rbdColdStandbyWorkerNoarch(struct rbdColdStandbyData *data);
-
-
 #endif /* COLD_STANDBY_H_ */

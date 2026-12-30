@@ -331,8 +331,10 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
     RBD_MEMSET(&localWs, 0, sizeof(struct rbdIntegralWorkspace));
     /* Allocate a temporary workspace on demand if pre-reduction is beneficial */
     if (config->numConvolved > 0U) {
-        if ((config->numForward > 1U) || (config->numConvolved > 1U) ||
-            ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) {
+        if ((config->numForward > 1U) ||
+            (((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U) &&
+             ((config->numConvolved > 1U) ||
+              ((config->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)))) {
             if (rbdIntegralWorkspaceInit(&localWs, config->numTimes) == 0) {
                 localWsInitialized = 1U;
             }
@@ -367,10 +369,11 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
     }
 
     /**
-     * Is the number of convolved factors equal to 1 and
-     * is the number of forward factors less than or equal to 1?
+     * Is the number of convolved factors equal to 1, is the number of forward factors
+     * less than or equal to 1, and is equivalent-age interpolation not requested?
      */
-    if ((prepared.config.numConvolved == 1) && (prepared.config.numForward <= 1)) {
+    if ((prepared.config.numConvolved == 1U) && (prepared.config.numForward <= 1U) &&
+        ((prepared.config.flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U)) {
         /* Is FFT the algorithm chosen to solve this integral? */
         if (rbdIntegralWithFft(numCores, config->numTimes) != 0) {
             /* Prepare single-core Integral RBD data structure */
@@ -496,10 +499,11 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
     data[0].output = output;
 
     /**
-     * Is the number of convolved factors equal to 1 and
-     * is the number of forward factors less than or equal to 1?
+     * Is the number of convolved factors equal to 1, is the number of forward factors
+     * less than or equal to 1, and is equivalent-age interpolation not requested?
      */
-    if ((prepared.config.numConvolved == 1) && (prepared.config.numForward <= 1)) {
+    if ((prepared.config.numConvolved == 1U) && (prepared.config.numForward <= 1U) &&
+        ((prepared.config.flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U)) {
         /* Is FFT the algorithm chosen to solve this integral? */
         if (rbdIntegralWithFft(1, config->numTimes) != 0) {
             /* Try to solve the integral with FFT */
@@ -524,6 +528,166 @@ HIDDEN int rbdIntegral(const struct rbdIntegralConfig *config, double *output)
     }
 
     return res;
+}
+
+/**
+ * rbdIntegralComputeEquivalentAge
+ *
+ * Compute equivalent-age offsets and linear interpolation weights
+ *
+ * Input:
+ *      const double *sourceCurve
+ *      unsigned int numTimes
+ *      const double *targetCurve
+ *      unsigned int numTimesTarget
+ *
+ * Output:
+ *      unsigned int *ageOffsets
+ *      double *ageFracs
+ *
+ * Description:
+ *  For each time instant tau in [0, numTimes), finds the integer equivalent-age index u(tau)
+ *  and normalized fractional interpolation weight $\epsilon(\tau)$ in [0, 1] on the monotonically
+ *  non-increasing targetCurve such that linear interpolation of targetCurve at $u(\tau) + \epsilon(\tau)$
+ *  matches sourceCurve[tau]
+ *
+ * Parameters:
+ *      sourceCurve: source reliability curve of length numTimes
+ *      numTimes: length of sourceCurve (T)
+ *      targetCurve: monotonically non-increasing target reliability curve of length numTimesTarget
+ *      numTimesTarget: length of targetCurve $\tilde{T} >= T$
+ *      ageOffsets: output array of length numTimes filled with integer offsets $u(\tau)$
+ *      ageFracs: output array of length numTimes filled with weights $\epsilon(\tau)$ in [0.0, 1.0]
+ *
+ * Return (int):
+ *  0 if validation and computation succeeded, -1 otherwise
+ */
+HIDDEN int rbdIntegralComputeEquivalentAge(const double *sourceCurve, unsigned int numTimes, const double *targetCurve,
+        unsigned int numTimesTarget, unsigned int *ageOffsets, double *ageFracs)
+{
+    unsigned int ii;
+    unsigned int tau;
+    unsigned int lo;
+    unsigned int hi;
+    unsigned int mid;
+    unsigned int prevLo;
+    unsigned int u;
+    size_t maxIdx;
+    double val;
+    double prevVal;
+    double denom;
+    double eps;
+
+    /* Validate dimensions */
+    if (numTimesTarget < numTimes) {
+        return -1;
+    }
+    /* Validate targetCurve is finite, within [0.0, 1.0], and monotonically non-increasing */
+    if (!((targetCurve[0U] >= 0.0) && (targetCurve[0U] <= 1.0))) {
+        return -1;
+    }
+    for (ii = 1U; ii < numTimesTarget; ++ii) {
+        if (!((targetCurve[ii] >= 0.0) && (targetCurve[ii] <= targetCurve[ii - 1U]))) {
+            return -1;
+        }
+    }
+
+    /* Early return if T is equal to 0 */
+    if (numTimes == 0U) {
+        return 0;
+    }
+
+    prevLo = 0U;
+    prevVal = targetCurve[0U];
+
+    /* For each failure instant tau, find equivalent age u(tau) + eps(tau) */
+    for (tau = 0U; tau < numTimes; ++tau) {
+        val = sourceCurve[tau];
+
+        /* Validate domain coverage (NaN-safe) */
+        if (!((val >= targetCurve[numTimesTarget - 1U]) && (val <= targetCurve[0U]))) {
+            return -1;
+        }
+
+        /* Fast O(1) incremental step when sourceCurve is locally non-increasing, else narrow binary search */
+        if (val <= prevVal) {
+            if (targetCurve[prevLo] <= val) {
+                lo = prevLo;
+            }
+            else if (((prevLo + 1U) < numTimesTarget) && (targetCurve[prevLo + 1U] <= val)) {
+                lo = prevLo + 1U;
+            }
+            else {
+                lo = prevLo + 1U;
+                hi = numTimesTarget - 1U;
+                while (lo < hi) {
+                    mid = lo + ((hi - lo) >> 1U);
+                    if (targetCurve[mid] > val) {
+                        lo = mid + 1U;
+                    }
+                    else {
+                        hi = mid;
+                    }
+                }
+            }
+        }
+        else {
+            lo = 0U;
+            hi = prevLo;
+            while (lo < hi) {
+                mid = lo + ((hi - lo) >> 1U);
+                if (targetCurve[mid] > val) {
+                    lo = mid + 1U;
+                }
+                else {
+                    hi = mid;
+                }
+            }
+        }
+
+        prevLo = lo;
+        prevVal = val;
+
+        if (targetCurve[lo] == val) {
+            u = lo;
+            eps = 0.0;
+        }
+        else {
+            /* targetCurve[lo] < val <= targetCurve[0] guarantees lo >= 1 and denom > 0.0 */
+            u = lo - 1U;
+            denom = targetCurve[u] - targetCurve[lo];
+            eps = (targetCurve[u] - val) / denom;
+            if (eps < 0.0) {
+                eps = 0.0;
+            }
+            else if (eps > 1.0) {
+                eps = 1.0;
+            }
+        }
+
+        /* Validate residual horizon at t = numTimes - 1 */
+        maxIdx = (size_t)(numTimes - 1U - tau) + (size_t)u;
+        if (maxIdx >= (size_t)numTimesTarget) {
+            return -1;
+        }
+        if (eps > 0.0) {
+            if ((maxIdx + 1U) >= (size_t)numTimesTarget) {
+                return -1;
+            }
+        }
+        else {
+            /* Normalize right-edge exact hits for tau >= 1 so targetCurve[cIdx + 1] is always in bounds */
+            if ((tau > 0U) && ((maxIdx + 1U) == (size_t)numTimesTarget)) {
+                u -= 1U;
+                eps = 1.0;
+            }
+        }
+
+        ageOffsets[tau] = u;
+        ageFracs[tau] = eps;
+    }
+
+    return 0;
 }
 
 

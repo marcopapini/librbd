@@ -2,10 +2,8 @@
 C_SRCS += \
 ../source/aarch64/bdd_aarch64.c \
 ../source/aarch64/bridge_aarch64.c \
-../source/aarch64/cold_standby_aarch64.c \
 ../source/aarch64/failure_density_aarch64.c \
 ../source/aarch64/fft_aarch64.c \
-../source/aarch64/hot_standby_aarch64.c \
 ../source/aarch64/integral_aarch64.c \
 ../source/aarch64/koon_aarch64.c \
 ../source/aarch64/parallel_aarch64.c \
@@ -17,10 +15,8 @@ C_SRCS += \
 C_DEPS += \
 ./source/aarch64/bdd_aarch64.d \
 ./source/aarch64/bridge_aarch64.d \
-./source/aarch64/cold_standby_aarch64.d \
 ./source/aarch64/failure_density_aarch64.d \
 ./source/aarch64/fft_aarch64.d \
-./source/aarch64/hot_standby_aarch64.d \
 ./source/aarch64/integral_aarch64.d \
 ./source/aarch64/koon_aarch64.d \
 ./source/aarch64/parallel_aarch64.d \
@@ -32,10 +28,8 @@ C_DEPS += \
 OBJS_AR += \
 ./source/aarch64/bdd_aarch64.ar.o \
 ./source/aarch64/bridge_aarch64.ar.o \
-./source/aarch64/cold_standby_aarch64.ar.o \
 ./source/aarch64/failure_density_aarch64.ar.o \
 ./source/aarch64/fft_aarch64.ar.o \
-./source/aarch64/hot_standby_aarch64.ar.o \
 ./source/aarch64/integral_aarch64.ar.o \
 ./source/aarch64/koon_aarch64.ar.o \
 ./source/aarch64/parallel_aarch64.ar.o \
@@ -47,10 +41,8 @@ OBJS_AR += \
 OBJS_SO += \
 ./source/aarch64/bdd_aarch64.so.o \
 ./source/aarch64/bridge_aarch64.so.o \
-./source/aarch64/cold_standby_aarch64.so.o \
 ./source/aarch64/failure_density_aarch64.so.o \
 ./source/aarch64/fft_aarch64.so.o \
-./source/aarch64/hot_standby_aarch64.so.o \
 ./source/aarch64/integral_aarch64.so.o \
 ./source/aarch64/koon_aarch64.so.o \
 ./source/aarch64/parallel_aarch64.so.o \

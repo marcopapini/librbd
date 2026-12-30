@@ -2,10 +2,8 @@
 C_SRCS += \
 ../source/amd64/avx512f/bdd_amd64_avx512f.c \
 ../source/amd64/avx512f/bridge_amd64_avx512f.c \
-../source/amd64/avx512f/cold_standby_amd64_avx512f.c \
 ../source/amd64/avx512f/failure_density_amd64_avx512f.c \
 ../source/amd64/avx512f/fft_amd64_avx512f.c \
-../source/amd64/avx512f/hot_standby_amd64_avx512f.c \
 ../source/amd64/avx512f/integral_amd64_avx512f.c \
 ../source/amd64/avx512f/koon_amd64_avx512f.c \
 ../source/amd64/avx512f/parallel_amd64_avx512f.c \
@@ -15,10 +13,8 @@ C_SRCS += \
 C_DEPS += \
 ./source/amd64/avx512f/bdd_amd64_avx512f.d \
 ./source/amd64/avx512f/bridge_amd64_avx512f.d \
-./source/amd64/avx512f/cold_standby_amd64_avx512f.d \
 ./source/amd64/avx512f/failure_density_amd64_avx512f.d \
 ./source/amd64/avx512f/fft_amd64_avx512f.d \
-./source/amd64/avx512f/hot_standby_amd64_avx512f.d \
 ./source/amd64/avx512f/integral_amd64_avx512f.d \
 ./source/amd64/avx512f/koon_amd64_avx512f.d \
 ./source/amd64/avx512f/parallel_amd64_avx512f.d \
@@ -28,10 +24,8 @@ C_DEPS += \
 OBJS_AR += \
 ./source/amd64/avx512f/bdd_amd64_avx512f.ar.o \
 ./source/amd64/avx512f/bridge_amd64_avx512f.ar.o \
-./source/amd64/avx512f/cold_standby_amd64_avx512f.ar.o \
 ./source/amd64/avx512f/failure_density_amd64_avx512f.ar.o \
 ./source/amd64/avx512f/fft_amd64_avx512f.ar.o \
-./source/amd64/avx512f/hot_standby_amd64_avx512f.ar.o \
 ./source/amd64/avx512f/integral_amd64_avx512f.ar.o \
 ./source/amd64/avx512f/koon_amd64_avx512f.ar.o \
 ./source/amd64/avx512f/parallel_amd64_avx512f.ar.o \
@@ -41,10 +35,8 @@ OBJS_AR += \
 OBJS_SO += \
 ./source/amd64/avx512f/bdd_amd64_avx512f.so.o \
 ./source/amd64/avx512f/bridge_amd64_avx512f.so.o \
-./source/amd64/avx512f/cold_standby_amd64_avx512f.so.o \
 ./source/amd64/avx512f/failure_density_amd64_avx512f.so.o \
 ./source/amd64/avx512f/fft_amd64_avx512f.so.o \
-./source/amd64/avx512f/hot_standby_amd64_avx512f.so.o \
 ./source/amd64/avx512f/integral_amd64_avx512f.so.o \
 ./source/amd64/avx512f/koon_amd64_avx512f.so.o \
 ./source/amd64/avx512f/parallel_amd64_avx512f.so.o \

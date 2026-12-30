@@ -24,16 +24,17 @@
 
 #define PRINT_INPUT             0
 
-//#define TEST_SERIES
-//#define TEST_PARALLEL
-//#define TEST_KOON
-//#define TEST_KOON_COMPARE
-//#define TEST_BRIDGE
-//#define TEST_HOT_STANDBY
-//#define TEST_COLD_STANDBY
-//#define TEST_PAND
-//#define TEST_FDEP
-//#define TEST_PDEP
+#define TEST_SERIES
+#define TEST_PARALLEL
+#define TEST_KOON
+#define TEST_KOON_COMPARE
+#define TEST_BRIDGE
+#define TEST_HOT_STANDBY
+#define TEST_COLD_STANDBY
+#define TEST_WARM_STANDBY
+#define TEST_PAND
+#define TEST_FDEP
+#define TEST_PDEP
 #define TEST_SEQ
 
 #if defined(TEST_KOON_COMPARE)
@@ -100,12 +101,19 @@ static const rbdDim rbdBridgeTests[] = {
 #endif
 
 
-#if defined(TEST_HOT_STANDBY) || defined(TEST_COLD_STANDBY)
+#if defined(TEST_HOT_STANDBY) || defined(TEST_COLD_STANDBY) || defined(TEST_WARM_STANDBY)
 static const rbdDim rbdStandbyTests[] = {
         {3, 1}, {3, 2}, {3, 3}, {3, 4}, {3, 7}, {3, 10},
         {3, 1000}, {3, 1607}, {3, 5000}, {3, 10000}, {3, 20000}, {3, 50000},
         {3, 50001}, {3, 50002}, {3, 50003}, {3, 100000}, {3, 200000},
 };
+
+#if defined(TEST_WARM_STANDBY)
+static const rbdDim rbdStandbyRejuvTests[] = {
+        {3, 1000}, {3, 1607}, {3, 5000}, {3, 10000}, {3, 20000}, {3, 50000},
+        {3, 50001}, {3, 50002}, {3, 50003}, {3, 100000}, {3, 200000},
+};
+#endif
 #endif
 
 #if defined(TEST_FDEP) || defined(TEST_PDEP)
@@ -192,8 +200,10 @@ static const double lambda[] = {
 #if defined(TEST_BRIDGE)
 #define NUM_BRIDGE_EXPERIMENTS          ((sizeof(rbdBridgeTests) / sizeof(rbdDim)))
 #endif
-#if defined(TEST_HOT_STANDBY) || defined(TEST_COLD_STANDBY)
+#if defined(TEST_HOT_STANDBY) || defined(TEST_COLD_STANDBY) || defined(TEST_WARM_STANDBY)
 #define NUM_STANDBY_EXPERIMENTS         ((sizeof(rbdStandbyTests) / sizeof(rbdDim)))
+#if defined(TEST_WARM_STANDBY)
+#define NUM_STANDBY_REJUV_EXPERIMENTS   ((sizeof(rbdStandbyRejuvTests) / sizeof(rbdDim)))
 #endif
 #if defined(TEST_FDEP) || defined(TEST_PDEP)
 #define NUM_PDEP_EXPERIMENTS            ((sizeof(rbdPdepTests) / sizeof(rbdDim)))
@@ -224,6 +234,12 @@ static resultExperiment resultHotStandbyGeneric[NUM_STANDBY_EXPERIMENTS];
 #endif
 #if defined(TEST_COLD_STANDBY)
 static resultExperiment resultColdStandbyGeneric[NUM_STANDBY_EXPERIMENTS];
+#endif
+#if defined(TEST_WARM_STANDBY)
+static resultExperiment resultWarmStandbyClassic[NUM_STANDBY_EXPERIMENTS];
+static resultExperiment resultWarmStandbyClassicRejuv[NUM_STANDBY_REJUV_EXPERIMENTS];
+static resultExperiment resultWarmStandbyOver[NUM_STANDBY_EXPERIMENTS];
+static resultExperiment resultWarmStandbyOverRejuv[NUM_STANDBY_REJUV_EXPERIMENTS];
 #endif
 #if defined(TEST_PAND)
 static resultExperiment resultPandGeneric[NUM_EXPERIMENTS];
@@ -400,6 +416,11 @@ int main(int argc, char **argv)
     unsigned int jj, kk;
 #if defined(TEST_KOON)
     unsigned char minComponents;
+#endif
+#if defined(TEST_WARM_STANDBY)
+    double *activeArr;
+    unsigned int numTimesActive;
+    unsigned int rejuvIdx;
 #endif
     FILE *pFile;
     char filename[300];
@@ -1023,6 +1044,174 @@ int main(int argc, char **argv)
     }
 #endif
 
+#if defined(TEST_WARM_STANDBY)
+    /* Case 1: Classic (lambda_active = lambda[4] > lambda_warm = lambda[1], T_active = T) */
+    for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
+        relMat = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numComponents * rbdStandbyTests[ii].numTimes);
+        activeArr = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numTimes);
+        output = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdStandbyTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdStandbyTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdStandbyTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+        for (jj = 0; jj < rbdStandbyTests[ii].numTimes; ++jj) {
+            activeArr[jj] = exp((0.0 - lambda[4]) * (double)jj);
+        }
+
+        resultWarmStandbyClassic[ii].rbdDim = rbdStandbyTests[ii];
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("Warm Standby (classic) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_EXPERIMENTS, rbdStandbyTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyTests[ii].numTimes,
+                           activeArr, rbdStandbyTests[ii].numTimes, DELTA_T);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_warm_standby_classic_%dx%d.txt", rbdStandbyTests[ii].numComponents, rbdStandbyTests[ii].numTimes);
+                printLog(filename, output, rbdStandbyTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultWarmStandbyClassic[ii].time[jj] = diff;
+        }
+        sortTimes(&resultWarmStandbyClassic[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultWarmStandbyClassic[ii].time[0], NUM_RUNS, &resultWarmStandbyClassic[ii].medianTime);
+        resultWarmStandbyClassic[ii].minTime = resultWarmStandbyClassic[ii].time[0];
+        resultWarmStandbyClassic[ii].maxTime = resultWarmStandbyClassic[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(activeArr);
+        free(output);
+    }
+
+    /* Case 2: Classic + Rejuvenation at T / 2 */
+    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
+        relMat = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numComponents * rbdStandbyRejuvTests[ii].numTimes);
+        activeArr = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numTimes);
+        output = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdStandbyRejuvTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+        rejuvIdx = rbdStandbyRejuvTests[ii].numTimes / 2U;
+        for (jj = rejuvIdx; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
+            relMat[jj + rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[1]) * (double)(jj - rejuvIdx));
+        }
+        for (jj = 0; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
+            activeArr[jj] = exp((0.0 - lambda[4]) * (double)jj);
+        }
+
+        resultWarmStandbyClassicRejuv[ii].rbdDim = rbdStandbyRejuvTests[ii];
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("Warm Standby (classic+rejuv) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_REJUV_EXPERIMENTS, rbdStandbyRejuvTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyRejuvTests[ii].numTimes,
+                           activeArr, rbdStandbyRejuvTests[ii].numTimes, DELTA_T);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_warm_standby_classic_rejuv_%dx%d.txt", rbdStandbyRejuvTests[ii].numComponents, rbdStandbyRejuvTests[ii].numTimes);
+                printLog(filename, output, rbdStandbyRejuvTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultWarmStandbyClassicRejuv[ii].time[jj] = diff;
+        }
+        sortTimes(&resultWarmStandbyClassicRejuv[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultWarmStandbyClassicRejuv[ii].time[0], NUM_RUNS, &resultWarmStandbyClassicRejuv[ii].medianTime);
+        resultWarmStandbyClassicRejuv[ii].minTime = resultWarmStandbyClassicRejuv[ii].time[0];
+        resultWarmStandbyClassicRejuv[ii].maxTime = resultWarmStandbyClassicRejuv[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(activeArr);
+        free(output);
+    }
+
+    /* Case 3: Overshoot (lambda_active = lambda[3] < lambda_warm = lambda[1], T_active = 3 * T) */
+    for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
+        numTimesActive = 3U * rbdStandbyTests[ii].numTimes;
+        relMat = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numComponents * rbdStandbyTests[ii].numTimes);
+        activeArr = (double *)malloc(sizeof(double) * numTimesActive);
+        output = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdStandbyTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdStandbyTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdStandbyTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+        for (jj = 0; jj < numTimesActive; ++jj) {
+            activeArr[jj] = exp((0.0 - lambda[3]) * (double)jj);
+        }
+
+        resultWarmStandbyOver[ii].rbdDim = rbdStandbyTests[ii];
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("Warm Standby (overshoot) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_EXPERIMENTS, rbdStandbyTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyTests[ii].numTimes,
+                           activeArr, numTimesActive, DELTA_T);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_warm_standby_over_%dx%d.txt", rbdStandbyTests[ii].numComponents, rbdStandbyTests[ii].numTimes);
+                printLog(filename, output, rbdStandbyTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultWarmStandbyOver[ii].time[jj] = diff;
+        }
+        sortTimes(&resultWarmStandbyOver[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultWarmStandbyOver[ii].time[0], NUM_RUNS, &resultWarmStandbyOver[ii].medianTime);
+        resultWarmStandbyOver[ii].minTime = resultWarmStandbyOver[ii].time[0];
+        resultWarmStandbyOver[ii].maxTime = resultWarmStandbyOver[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(activeArr);
+        free(output);
+    }
+
+    /* Case 4: Overshoot + Rejuvenation at T / 2 */
+    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
+        numTimesActive = 3U * rbdStandbyRejuvTests[ii].numTimes;
+        relMat = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numComponents * rbdStandbyRejuvTests[ii].numTimes);
+        activeArr = (double *)malloc(sizeof(double) * numTimesActive);
+        output = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numTimes);
+
+        for (kk = 0; kk < rbdStandbyRejuvTests[ii].numComponents; ++kk) {
+            for (jj = 0; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
+                relMat[jj + kk * rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
+            }
+        }
+        rejuvIdx = rbdStandbyRejuvTests[ii].numTimes / 2U;
+        for (jj = rejuvIdx; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
+            relMat[jj + rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[1]) * (double)(jj - rejuvIdx));
+        }
+        for (jj = 0; jj < numTimesActive; ++jj) {
+            activeArr[jj] = exp((0.0 - lambda[3]) * (double)jj);
+        }
+
+        resultWarmStandbyOverRejuv[ii].rbdDim = rbdStandbyRejuvTests[ii];
+        for (jj = 0; jj < NUM_RUNS; ++jj) {
+            printf("Warm Standby (overshoot+rejuv) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_REJUV_EXPERIMENTS, rbdStandbyRejuvTests[ii].numTimes);
+            clock_gettime(CLOCK_MONOTONIC, &start);
+            rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyRejuvTests[ii].numTimes,
+                           activeArr, numTimesActive, DELTA_T);
+            clock_gettime(CLOCK_MONOTONIC, &now);
+            if (jj == 0) {
+                snprintf(filename, sizeof(filename), "out_warm_standby_over_rejuv_%dx%d.txt", rbdStandbyRejuvTests[ii].numComponents, rbdStandbyRejuvTests[ii].numTimes);
+                printLog(filename, output, rbdStandbyRejuvTests[ii].numTimes);
+            }
+            timeDiff(&start, &now, &diff);
+            resultWarmStandbyOverRejuv[ii].time[jj] = diff;
+        }
+        sortTimes(&resultWarmStandbyOverRejuv[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultWarmStandbyOverRejuv[ii].time[0], NUM_RUNS, &resultWarmStandbyOverRejuv[ii].medianTime);
+        resultWarmStandbyOverRejuv[ii].minTime = resultWarmStandbyOverRejuv[ii].time[0];
+        resultWarmStandbyOverRejuv[ii].maxTime = resultWarmStandbyOverRejuv[ii].time[NUM_RUNS - 1];
+
+        free(relMat);
+        free(activeArr);
+        free(output);
+    }
+#endif
+
 #if defined(TEST_PAND)
     for (ii = 0; ii < NUM_EXPERIMENTS; ++ii) {
         relMat = (double *)malloc(sizeof(double) * rbdTests[ii].numComponents * rbdTests[ii].numTimes);
@@ -1341,6 +1530,48 @@ int main(int argc, char **argv)
         fprintf(pFile, "%ld.%06ld, ", (long)resultColdStandbyGeneric[ii].minTime.tv_sec, (resultColdStandbyGeneric[ii].minTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld, ", (long)resultColdStandbyGeneric[ii].maxTime.tv_sec, (resultColdStandbyGeneric[ii].maxTime.tv_nsec / 1000));
         fprintf(pFile, "%ld.%06ld\n", (long)resultColdStandbyGeneric[ii].medianTime.tv_sec, (resultColdStandbyGeneric[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+#endif
+
+#if defined(TEST_WARM_STANDBY)
+    pFile = fopen("log_warm_standby_classic.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultWarmStandbyClassic[ii].rbdDim.numComponents, resultWarmStandbyClassic[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassic[ii].minTime.tv_sec, (resultWarmStandbyClassic[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassic[ii].maxTime.tv_sec, (resultWarmStandbyClassic[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyClassic[ii].medianTime.tv_sec, (resultWarmStandbyClassic[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+
+    pFile = fopen("log_warm_standby_classic_rejuv.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultWarmStandbyClassicRejuv[ii].rbdDim.numComponents, resultWarmStandbyClassicRejuv[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassicRejuv[ii].minTime.tv_sec, (resultWarmStandbyClassicRejuv[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassicRejuv[ii].maxTime.tv_sec, (resultWarmStandbyClassicRejuv[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyClassicRejuv[ii].medianTime.tv_sec, (resultWarmStandbyClassicRejuv[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+
+    pFile = fopen("log_warm_standby_over.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultWarmStandbyOver[ii].rbdDim.numComponents, resultWarmStandbyOver[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOver[ii].minTime.tv_sec, (resultWarmStandbyOver[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOver[ii].maxTime.tv_sec, (resultWarmStandbyOver[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyOver[ii].medianTime.tv_sec, (resultWarmStandbyOver[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+
+    pFile = fopen("log_warm_standby_over_rejuv.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultWarmStandbyOverRejuv[ii].rbdDim.numComponents, resultWarmStandbyOverRejuv[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOverRejuv[ii].minTime.tv_sec, (resultWarmStandbyOverRejuv[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOverRejuv[ii].maxTime.tv_sec, (resultWarmStandbyOverRejuv[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyOverRejuv[ii].medianTime.tv_sec, (resultWarmStandbyOverRejuv[ii].medianTime.tv_nsec / 1000));
     }
     fclose(pFile);
 #endif

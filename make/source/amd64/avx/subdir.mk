@@ -2,10 +2,8 @@
 C_SRCS += \
 ../source/amd64/avx/bdd_amd64_avx.c \
 ../source/amd64/avx/bridge_amd64_avx.c \
-../source/amd64/avx/cold_standby_amd64_avx.c \
 ../source/amd64/avx/failure_density_amd64_avx.c \
 ../source/amd64/avx/fft_amd64_avx.c \
-../source/amd64/avx/hot_standby_amd64_avx.c \
 ../source/amd64/avx/integral_amd64_avx.c \
 ../source/amd64/avx/koon_amd64_avx.c \
 ../source/amd64/avx/parallel_amd64_avx.c \
@@ -15,10 +13,8 @@ C_SRCS += \
 C_DEPS += \
 ./source/amd64/avx/bdd_amd64_avx.d \
 ./source/amd64/avx/bridge_amd64_avx.d \
-./source/amd64/avx/cold_standby_amd64_avx.d \
 ./source/amd64/avx/failure_density_amd64_avx.d \
 ./source/amd64/avx/fft_amd64_avx.d \
-./source/amd64/avx/hot_standby_amd64_avx.d \
 ./source/amd64/avx/integral_amd64_avx.d \
 ./source/amd64/avx/koon_amd64_avx.d \
 ./source/amd64/avx/parallel_amd64_avx.d \
@@ -28,10 +24,8 @@ C_DEPS += \
 OBJS_AR += \
 ./source/amd64/avx/bdd_amd64_avx.ar.o \
 ./source/amd64/avx/bridge_amd64_avx.ar.o \
-./source/amd64/avx/cold_standby_amd64_avx.ar.o \
 ./source/amd64/avx/failure_density_amd64_avx.ar.o \
 ./source/amd64/avx/fft_amd64_avx.ar.o \
-./source/amd64/avx/hot_standby_amd64_avx.ar.o \
 ./source/amd64/avx/integral_amd64_avx.ar.o \
 ./source/amd64/avx/koon_amd64_avx.ar.o \
 ./source/amd64/avx/parallel_amd64_avx.ar.o \
@@ -41,10 +35,8 @@ OBJS_AR += \
 OBJS_SO += \
 ./source/amd64/avx/bdd_amd64_avx.so.o \
 ./source/amd64/avx/bridge_amd64_avx.so.o \
-./source/amd64/avx/cold_standby_amd64_avx.so.o \
 ./source/amd64/avx/failure_density_amd64_avx.so.o \
 ./source/amd64/avx/fft_amd64_avx.so.o \
-./source/amd64/avx/hot_standby_amd64_avx.so.o \
 ./source/amd64/avx/integral_amd64_avx.so.o \
 ./source/amd64/avx/koon_amd64_avx.so.o \
 ./source/amd64/avx/parallel_amd64_avx.so.o \

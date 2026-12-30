@@ -41,6 +41,7 @@ struct rbdIntegralKahanAccVNdAvx512f
 static int rbdIntegralReduceForwardVNdAvx512f(const double * const *factors, unsigned int numFactors, unsigned int numTimes, double *output);
 static int rbdIntegralPrepareReversedVNdAvx512f(const double * const *factors, unsigned int numFactors, unsigned int numTimes, unsigned char alreadyReversed, double *output);
 static __m512d rbdIntegralStepVNdAvx512f(__mmask8 mask, const struct rbdIntegralConfig *config, unsigned int time);
+static __m512d rbdIntegralStepAgeVNdAvx512f(__mmask8 mask, const struct rbdIntegralConfig *config, unsigned int time);
 
 
 /**
@@ -763,7 +764,8 @@ HIDDEN FUNCTION_TARGET("avx512f") int rbdIntegralPrepareV8dAvx512f(
         }
 
         /* Reduce convolved multi-factors or convolved unreversed single-factor */
-        if (((srcConfig->numConvolved > 1U) ||
+        if (((srcConfig->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U) &&
+            ((srcConfig->numConvolved > 1U) ||
              ((srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) &&
             (ws->reversedScratch != NULL)) {
             alreadyRev = !!(srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
@@ -897,19 +899,36 @@ HIDDEN FUNCTION_TARGET("avx512f") int rbdIntegralRangeV8dAvx512f(struct rbdInteg
         idx = 1U;
     }
 
-    /* For each time instant to be processed (blocks of 8 time instants)... */
-    while ((idx + V8D) <= rangeEnd) {
-        /* Compute 8 consecutive convolution integrals at once */
-        _mm512_mask_storeu_pd(&output[idx], (__mmask8)0xFFU, rbdIntegralStepVNdAvx512f((__mmask8)0xFFU, config, idx));
-        idx += V8D;
+    /* Equivalent-age path (EQUIVALENT_AGE flag set) */
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        /* For each time instant to be processed (blocks of 8 time instants)... */
+        while ((idx + V8D) <= rangeEnd) {
+            /* Compute 8 consecutive equivalent-age integrals at once */
+            _mm512_mask_storeu_pd(&output[idx], (__mmask8)0xFFU, rbdIntegralStepAgeVNdAvx512f((__mmask8)0xFFU, config, idx));
+            idx += V8D;
+        }
+        /* Is (at least) 1 time instant remaining? */
+        if (idx < rangeEnd) {
+            /* Compute mask for the management of the tail */
+            mask = (__mmask8)_cvtu32_mask16((1U << (rangeEnd - idx)) - 1U);
+            /* Compute remaining equivalent-age integrals */
+            _mm512_mask_storeu_pd(&output[idx], mask, rbdIntegralStepAgeVNdAvx512f(mask, config, idx));
+        }
     }
-
-    /* Is (at least) 1 time instant remaining? */
-    if (idx < rangeEnd) {
-        /* Compute mask for the management of the tail */
-        mask = (__mmask8)_cvtu32_mask16((1U << (rangeEnd - idx)) - 1U);
-        /* Compute remaining convolution integrals */
-        _mm512_mask_storeu_pd(&output[idx], mask, rbdIntegralStepVNdAvx512f(mask, config, idx));
+    else {
+        /* For each time instant to be processed (blocks of 8 time instants)... */
+        while ((idx + V8D) <= rangeEnd) {
+            /* Compute 8 consecutive convolution integrals at once */
+            _mm512_mask_storeu_pd(&output[idx], (__mmask8)0xFFU, rbdIntegralStepVNdAvx512f((__mmask8)0xFFU, config, idx));
+            idx += V8D;
+        }
+        /* Is (at least) 1 time instant remaining? */
+        if (idx < rangeEnd) {
+            /* Compute mask for the management of the tail */
+            mask = (__mmask8)_cvtu32_mask16((1U << (rangeEnd - idx)) - 1U);
+            /* Compute remaining convolution integrals */
+            _mm512_mask_storeu_pd(&output[idx], mask, rbdIntegralStepVNdAvx512f(mask, config, idx));
+        }
     }
 
     return 0;
@@ -1614,6 +1633,207 @@ static FUNCTION_TARGET("avx512f") __m512d rbdIntegralStepVNdAvx512f(
     vNdRes = _mm512_maskz_mul_pd(mask, rbdIntegralKahanFinalizeVNdAvx512f(mask, &acc),
             _mm512_broadcastsd_pd(_mm_load_sd(&config->deltaT)));
     return _mm512_maskz_permutexvar_pd(mask, vNiRevIdx, vNdRes);
+}
+
+/**
+ * rbdIntegralStepAgeVNdAvx512f
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at up to 8 consecutive time instants [time .. time + L - 1] with amd64 AVX512F 512bit
+ *
+ * Input:
+ *      __mmask8 mask
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  at up to 8 consecutive time instants [time .. time + L - 1] using linear interpolation on h_0
+ *  and internal Kahan compensated summation exploiting amd64 AVX512F 512bit
+ *
+ * Parameters:
+ *      mask: AVX512F 8-bit mask of active contiguous lanes (1 <= L <= 8)
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: base time instant (must be >= 1)
+ *
+ * Return (__m512d):
+ *  Computed integral values [I(time) .. I(time + L - 1)]
+ */
+static FUNCTION_TARGET("avx512f") __m512d rbdIntegralStepAgeVNdAvx512f(
+        __mmask8 mask,
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    struct rbdIntegralKahanAccVNdAvx512f acc;
+    unsigned int L;
+    unsigned int tau;
+    unsigned int step;
+    unsigned int stepCount;
+    unsigned int ii;
+    size_t cIdx;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+    __mmask8 stepMask;
+    __m512i vNiIdentity32;
+    __m512i vNiStepIdx;
+    __m256i vIdx;
+    __m512d vNdFwd;
+    __m512d vNdC0;
+    __m512d vNdC1;
+    __m512d vNdEps;
+    __m512d vNdConv;
+    __m512d vNdBlk;
+
+    /* Count active contiguous lanes L (1 <= L <= 8) */
+    L = (unsigned int)cntto((unsigned int)mask);
+    vNiIdentity32 = _mm512_set_epi32(0, 0, 0, 0, 0, 0, 0, 0, 7, 6, 5, 4, 3, 2, 1, 0);
+
+    /* Initialize the Kahan summation accumulator (Lane k accumulates I(time + k)) */
+    rbdIntegralKahanInitVNdAvx512f(&acc);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* Perform Blocked Kahan accumulation over common internal nodes tau in [1 .. time - 1] */
+        tau = 1U;
+        while ((tau + RBD_INTEGRAL_KAHAN_BLOCK) <= time) {
+            vNdBlk = v8dZeros;
+            for (ii = 0U; ii < RBD_INTEGRAL_KAHAN_BLOCK; ++ii) {
+                cIdx = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                vNdFwd = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&fwd[tau + ii]));
+                vNdC0 = _mm512_maskz_loadu_pd(mask, &conv[cIdx]);
+                vNdC1 = _mm512_maskz_loadu_pd(mask, &conv[cIdx + 1U]);
+                vNdEps = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&ageFracs[tau + ii]));
+                vNdConv = _mm512_maskz_fmadd_pd(mask, vNdEps, _mm512_maskz_sub_pd(mask, vNdC1, vNdC0), vNdC0);
+                vNdBlk = _mm512_maskz_fmadd_pd(mask, vNdFwd, vNdConv, vNdBlk);
+            }
+            rbdIntegralKahanAddVNdAvx512f(mask, &acc, vNdBlk);
+            tau += RBD_INTEGRAL_KAHAN_BLOCK;
+        }
+        if (tau < time) {
+            vNdBlk = v8dZeros;
+            for (; tau < time; ++tau) {
+                cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                vNdFwd = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&fwd[tau]));
+                vNdC0 = _mm512_maskz_loadu_pd(mask, &conv[cIdx]);
+                vNdC1 = _mm512_maskz_loadu_pd(mask, &conv[cIdx + 1U]);
+                vNdEps = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&ageFracs[tau]));
+                vNdConv = _mm512_maskz_fmadd_pd(mask, vNdEps, _mm512_maskz_sub_pd(mask, vNdC1, vNdC0), vNdC0);
+                vNdBlk = _mm512_maskz_fmadd_pd(mask, vNdFwd, vNdConv, vNdBlk);
+            }
+            rbdIntegralKahanAddVNdAvx512f(mask, &acc, vNdBlk);
+        }
+
+        /* Left boundary node: tau = 0, weight 0.5 on all active lanes */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        vNdC0 = _mm512_maskz_loadu_pd(mask, &conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            vNdC1 = _mm512_maskz_loadu_pd(mask, &conv[cIdx + 1U]);
+            vNdEps = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&ageFracs[0]));
+            vNdConv = _mm512_maskz_fmadd_pd(mask, vNdEps, _mm512_maskz_sub_pd(mask, vNdC1, vNdC0), vNdC0);
+        }
+        else {
+            vNdConv = vNdC0;
+        }
+        vNdFwd = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&fwd[0]));
+        vNdBlk = _mm512_maskz_mul_pd(mask, vNdFwd, vNdConv);
+
+        /* Right boundary node: Lane k at tau = time + k, weight 0.5 (HW masked gather) */
+        vIdx = _mm512_castsi512_si256(_mm512_maskz_loadu_epi32((__mmask16)mask, &ageOffsets[time]));
+        vNdC0 = _mm512_mask_i32gather_pd(v8dZeros, mask, vIdx, conv, 8);
+        vNdC1 = _mm512_mask_i32gather_pd(v8dZeros, mask, vIdx, &conv[1U], 8);
+        vNdEps = _mm512_maskz_loadu_pd(mask, &ageFracs[time]);
+        vNdConv = _mm512_maskz_fmadd_pd(mask, vNdEps, _mm512_maskz_sub_pd(mask, vNdC1, vNdC0), vNdC0);
+        vNdFwd = _mm512_maskz_loadu_pd(mask, &fwd[time]);
+        vNdBlk = _mm512_maskz_fmadd_pd(mask, vNdFwd, vNdConv, vNdBlk);
+
+        /* Scale external nodes by trapezoidal weight 0.5 */
+        vNdBlk = _mm512_maskz_mul_pd(mask, vNdBlk, v8dHalfs);
+
+        /* Extra internal triangular nodes at tau = time + step (step = 0 .. L - 2), weight 1.0 */
+        for (step = 0U; (step + 1U) < L; ++step) {
+            /* Active lanes (step + 1) .. (L - 1) receive F(time + step) * H(u[time + step] + k - step) */
+            stepCount = L - 1U - step;
+            stepMask = (__mmask8)_cvtu32_mask16(((1U << stepCount) - 1U) << (step + 1U));
+            cIdx = (size_t)ageOffsets[time + step];
+            vNiStepIdx = _mm512_maskz_sub_epi32((__mmask16)stepMask, vNiIdentity32, _mm512_set1_epi32((int)step));
+            vIdx = _mm512_castsi512_si256(vNiStepIdx);
+
+            vNdFwd = _mm512_maskz_broadcastsd_pd(stepMask, _mm_load_sd(&fwd[time + step]));
+            vNdC0 = _mm512_mask_i32gather_pd(v8dZeros, stepMask, vIdx, &conv[cIdx], 8);
+            vNdC1 = _mm512_mask_i32gather_pd(v8dZeros, stepMask, vIdx, &conv[cIdx + 1U], 8);
+            vNdEps = _mm512_maskz_broadcastsd_pd(stepMask, _mm_load_sd(&ageFracs[time + step]));
+            vNdConv = _mm512_maskz_fmadd_pd(stepMask, vNdEps, _mm512_maskz_sub_pd(stepMask, vNdC1, vNdC0), vNdC0);
+            vNdBlk = _mm512_mask3_fmadd_pd(vNdFwd, vNdConv, vNdBlk, stepMask);
+        }
+
+        rbdIntegralKahanAddVNdAvx512f(mask, &acc, vNdBlk);
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        for (tau = 1U; tau < time; ++tau) {
+            cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            vNdFwd = rbdIntegralEvalForwardBroadcastVNdAvx512f(mask, config, tau);
+            vNdC0 = _mm512_maskz_loadu_pd(mask, &conv[cIdx]);
+            vNdC1 = _mm512_maskz_loadu_pd(mask, &conv[cIdx + 1U]);
+            vNdEps = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&ageFracs[tau]));
+            vNdConv = _mm512_maskz_fmadd_pd(mask, vNdEps, _mm512_maskz_sub_pd(mask, vNdC1, vNdC0), vNdC0);
+            rbdIntegralKahanAddMulVNdAvx512f(mask, &acc, vNdFwd, vNdConv);
+        }
+
+        /* Left boundary node: tau = 0 */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        vNdC0 = _mm512_maskz_loadu_pd(mask, &conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            vNdC1 = _mm512_maskz_loadu_pd(mask, &conv[cIdx + 1U]);
+            vNdEps = _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&ageFracs[0]));
+            vNdConv = _mm512_maskz_fmadd_pd(mask, vNdEps, _mm512_maskz_sub_pd(mask, vNdC1, vNdC0), vNdC0);
+        }
+        else {
+            vNdConv = vNdC0;
+        }
+        vNdFwd = _mm512_maskz_mul_pd(mask, rbdIntegralEvalForwardBroadcastVNdAvx512f(mask, config, 0U), v8dHalfs);
+        rbdIntegralKahanAddMulVNdAvx512f(mask, &acc, vNdFwd, vNdConv);
+
+        /* Right boundary node: Lane k at tau = time + k */
+        vIdx = _mm512_castsi512_si256(_mm512_maskz_loadu_epi32((__mmask16)mask, &ageOffsets[time]));
+        vNdC0 = _mm512_mask_i32gather_pd(v8dZeros, mask, vIdx, conv, 8);
+        vNdC1 = _mm512_mask_i32gather_pd(v8dZeros, mask, vIdx, &conv[1U], 8);
+        vNdEps = _mm512_maskz_loadu_pd(mask, &ageFracs[time]);
+        vNdConv = _mm512_maskz_fmadd_pd(mask, vNdEps, _mm512_maskz_sub_pd(mask, vNdC1, vNdC0), vNdC0);
+        vNdFwd = _mm512_maskz_mul_pd(mask, rbdIntegralEvalForwardVNdAvx512f(mask, config, time), v8dHalfs);
+        rbdIntegralKahanAddMulVNdAvx512f(mask, &acc, vNdFwd, vNdConv);
+
+        /* Extra internal triangular nodes at tau = time + step (step = 0 .. L - 2), weight 1.0 */
+        for (step = 0U; (step + 1U) < L; ++step) {
+            stepCount = L - 1U - step;
+            stepMask = (__mmask8)_cvtu32_mask16(((1U << stepCount) - 1U) << (step + 1U));
+            cIdx = (size_t)ageOffsets[time + step];
+            vNiStepIdx = _mm512_maskz_sub_epi32((__mmask16)stepMask, vNiIdentity32, _mm512_set1_epi32((int)step));
+            vIdx = _mm512_castsi512_si256(vNiStepIdx);
+
+            vNdFwd = rbdIntegralEvalForwardBroadcastVNdAvx512f(stepMask, config, time + step);
+            vNdC0 = _mm512_mask_i32gather_pd(v8dZeros, stepMask, vIdx, &conv[cIdx], 8);
+            vNdC1 = _mm512_mask_i32gather_pd(v8dZeros, stepMask, vIdx, &conv[cIdx + 1U], 8);
+            vNdEps = _mm512_maskz_broadcastsd_pd(stepMask, _mm_load_sd(&ageFracs[time + step]));
+            vNdConv = _mm512_maskz_fmadd_pd(stepMask, vNdEps, _mm512_maskz_sub_pd(stepMask, vNdC1, vNdC0), vNdC0);
+            rbdIntegralKahanAddMulVNdAvx512f(stepMask, &acc, vNdFwd, vNdConv);
+        }
+    }
+
+    /* Finalize and scale by deltaT: lanes are already [I(time) .. I(time + L - 1)] */
+    return _mm512_maskz_mul_pd(mask, rbdIntegralKahanFinalizeVNdAvx512f(mask, &acc), _mm512_maskz_broadcastsd_pd(mask, _mm_load_sd(&config->deltaT)));
 }
 
 

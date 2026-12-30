@@ -42,6 +42,8 @@ static int rbdIntegralReduceForwardV2dVsx(const double * const *factors, unsigne
 static int rbdIntegralPrepareReversedV2dVsx(const double * const *factors, unsigned int numFactors, unsigned int numTimes, unsigned char alreadyReversed, double *output);
 static double64x2 rbdIntegralStepV2dVsx(const struct rbdIntegralConfig *config, unsigned int time);
 static double64x2 rbdIntegralStepV1dVsx(const struct rbdIntegralConfig *config, unsigned int time);
+static double64x2 rbdIntegralStepAgeV2dVsx(const struct rbdIntegralConfig *config, unsigned int time);
+static double64x2 rbdIntegralStepAgeV1dVsx(const struct rbdIntegralConfig *config, unsigned int time);
 
 
 /**
@@ -685,7 +687,8 @@ HIDDEN FUNCTION_TARGET("vsx") int rbdIntegralPrepareV2dVsx(
         }
 
         /* Reduce convolved multi-factors or convolved unreversed single-factor */
-        if (((srcConfig->numConvolved > 1U) ||
+        if (((srcConfig->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) == 0U) &&
+            ((srcConfig->numConvolved > 1U) ||
              ((srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED) == 0U)) &&
             (ws->reversedScratch != NULL)) {
             alreadyRev = !!(srcConfig->flags & RBD_INTEGRAL_FLAG_CONVOLVED_REVERSED);
@@ -841,17 +844,32 @@ HIDDEN FUNCTION_TARGET("vsx") int rbdIntegralRangeV2dVsx(struct rbdIntegralData 
         idx = 1U;
     }
 
-    /* For each time instant to be processed (blocks of 2 time instants)... */
-    while ((idx + V2D) <= rangeEnd) {
-        /* Compute 2 consecutive convolution integrals at once */
-        vectorStore(&output[idx], rbdIntegralStepV2dVsx(config, idx));
-        idx += V2D;
+    /* Equivalent-age path (EQUIVALENT_AGE flag set) */
+    if ((config->flags & RBD_INTEGRAL_FLAG_EQUIVALENT_AGE) != 0U) {
+        /* For each time instant to be processed (blocks of 2 time instants)... */
+        while ((idx + V2D) <= rangeEnd) {
+            /* Compute 2 consecutive equivalent-age integrals at once */
+            vectorStore(&output[idx], rbdIntegralStepAgeV2dVsx(config, idx));
+            idx += V2D;
+        }
+        /* Is 1 time instant remaining? */
+        if (idx < rangeEnd) {
+            /* Compute remaining equivalent-age integral */
+            output[idx] = vec_extract(rbdIntegralStepAgeV1dVsx(config, idx), 0);
+        }
     }
-
-    /* Is 1 time instant remaining? */
-    if (idx < rangeEnd) {
-        /* Compute remaining convolution integral */
-        output[idx] = vec_extract(rbdIntegralStepV1dVsx(config, idx), 0);
+    else {
+        /* For each time instant to be processed (blocks of 2 time instants)... */
+        while ((idx + V2D) <= rangeEnd) {
+            /* Compute 2 consecutive convolution integrals at once */
+            vectorStore(&output[idx], rbdIntegralStepV2dVsx(config, idx));
+            idx += V2D;
+        }
+        /* Is 1 time instant remaining? */
+        if (idx < rangeEnd) {
+            /* Compute remaining convolution integral */
+            output[idx] = vec_extract(rbdIntegralStepV1dVsx(config, idx), 0);
+        }
     }
 
     return 0;
@@ -1649,6 +1667,361 @@ static FUNCTION_TARGET("vsx") double64x2 rbdIntegralStepV1dVsx(
         v2dConv = vec_mergeh(rbdIntegralEvalConvolvedV1dVsx(config, time, 0U),
                 rbdIntegralEvalConvolvedV1dVsx(config, time, time));
         /* Accumulate the product of products using Kahan summation */
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+    }
+
+    /* Horizontal compensated sum and scale by deltaT */
+    return vec_mul(rbdIntegralKahanHsumV2dVsx(&acc), vec_splats(config->deltaT));
+}
+
+/**
+ * rbdIntegralStepAgeV2dVsx
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at 2 consecutive time instants [time, time + 1] with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  at 2 consecutive time instants [time, time + 1] using linear interpolation on h_0
+ *  and internal Kahan compensated summation exploiting POWER8 VSX 128bit
+ *
+ * Parameters:
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: base time instant (must be >= 1)
+ *
+ * Return (double64x2):
+ *  Computed integral values [I(time), I(time + 1)]
+ */
+static FUNCTION_TARGET("vsx") double64x2 rbdIntegralStepAgeV2dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    struct rbdIntegralKahanAccV2dVsx acc;
+    unsigned int tau;
+    unsigned int ii;
+    size_t cIdx;
+    size_t cIdx0;
+    size_t cIdx1;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+    double64x2 v2dFwd;
+    double64x2 v2dC0;
+    double64x2 v2dC1;
+    double64x2 v2dEps;
+    double64x2 v2dConv;
+    double64x2 v2dBlk;
+
+    /* Initialize the Kahan summation accumulator */
+    rbdIntegralKahanInitV2dVsx(&acc);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* Perform Blocked Kahan accumulation over common internal nodes tau in [1 .. time - 1] */
+        tau = 1U;
+        while ((tau + RBD_INTEGRAL_KAHAN_BLOCK) <= time) {
+            v2dBlk = v2dZeros;
+            for (ii = 0U; ii < RBD_INTEGRAL_KAHAN_BLOCK; ++ii) {
+                cIdx = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                v2dFwd = vec_splats(fwd[tau + ii]);
+                v2dC0 = vectorLoad(&conv[cIdx]);
+                v2dC1 = vectorLoad(&conv[cIdx + 1U]);
+                v2dEps = vec_splats(ageFracs[tau + ii]);
+                v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+            tau += RBD_INTEGRAL_KAHAN_BLOCK;
+        }
+        if (tau < time) {
+            v2dBlk = v2dZeros;
+            for (; tau < time; ++tau) {
+                cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                v2dFwd = vec_splats(fwd[tau]);
+                v2dC0 = vectorLoad(&conv[cIdx]);
+                v2dC1 = vectorLoad(&conv[cIdx + 1U]);
+                v2dEps = vec_splats(ageFracs[tau]);
+                v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+        }
+
+        /* Left boundary node: tau = 0, weight 0.5 on both lanes */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        v2dC0 = vectorLoad(&conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            v2dC1 = vectorLoad(&conv[cIdx + 1U]);
+            v2dEps = vec_splats(ageFracs[0]);
+            v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+        }
+        else {
+            v2dConv = v2dC0;
+        }
+        v2dBlk = vec_mul(vec_splats(fwd[0]), v2dConv);
+
+        /* Right boundary node: Lane 0 at tau = time, Lane 1 at tau = time + 1, weight 0.5 */
+        cIdx0 = (size_t)ageOffsets[time];
+        cIdx1 = (size_t)ageOffsets[time + 1U];
+        v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+        v2dC0 = vec_insert(conv[cIdx1], v2dC0, 1);
+        v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+        v2dC1 = vec_insert(conv[cIdx1 + 1U], v2dC1, 1);
+        v2dEps = vectorLoad(&ageFracs[time]);
+        v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+        v2dBlk = vec_madd(vectorLoad(&fwd[time]), v2dConv, v2dBlk);
+
+        /* Scale external nodes by trapezoidal weight 0.5 */
+        v2dBlk = vec_mul(v2dBlk, v2dHalfs);
+
+        /* Extra internal node for Lane 1 (I(time + 1)) at tau = time: weight 1.0 */
+        v2dC0 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 1);
+        v2dC1 = vec_insert(conv[cIdx0 + 2U], v2dZeros, 1);
+        v2dEps = vec_splats(ageFracs[time]);
+        v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+        v2dFwd = vec_insert(fwd[time], v2dZeros, 1);
+        v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+
+        rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        for (tau = 1U; tau < time; ++tau) {
+            cIdx = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            v2dFwd = rbdIntegralEvalForwardBroadcastV2dVsx(config, tau);
+            v2dC0 = vectorLoad(&conv[cIdx]);
+            v2dC1 = vectorLoad(&conv[cIdx + 1U]);
+            v2dEps = vec_splats(ageFracs[tau]);
+            v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+            rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+        }
+
+        /* Left boundary node: tau = 0 */
+        cIdx = (size_t)time + (size_t)ageOffsets[0];
+        v2dC0 = vectorLoad(&conv[cIdx]);
+        if (ageFracs[0] != 0.0) {
+            v2dC1 = vectorLoad(&conv[cIdx + 1U]);
+            v2dEps = vec_splats(ageFracs[0]);
+            v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+        }
+        else {
+            v2dConv = v2dC0;
+        }
+        v2dFwd = vec_mul(rbdIntegralEvalForwardBroadcastV2dVsx(config, 0U), v2dHalfs);
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+
+        /* Right boundary node: Lane 0 at tau = time, Lane 1 at tau = time + 1 */
+        cIdx0 = (size_t)ageOffsets[time];
+        cIdx1 = (size_t)ageOffsets[time + 1U];
+        v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+        v2dC0 = vec_insert(conv[cIdx1], v2dC0, 1);
+        v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+        v2dC1 = vec_insert(conv[cIdx1 + 1U], v2dC1, 1);
+        v2dEps = vectorLoad(&ageFracs[time]);
+        v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+        v2dFwd = vec_mul(rbdIntegralEvalForwardV2dVsx(config, time), v2dHalfs);
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+
+        /* Extra internal node for Lane 1 (I(time + 1)) at tau = time */
+        v2dC0 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 1);
+        v2dC1 = vec_insert(conv[cIdx0 + 2U], v2dZeros, 1);
+        v2dEps = vec_splats(ageFracs[time]);
+        v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+        v2dFwd = vec_mergeh(v2dZeros, rbdIntegralEvalForwardV1dVsx(config, time));
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+    }
+
+    /* Finalize and scale by deltaT: lanes are already [I(time), I(time + 1)] */
+    return vec_mul(rbdIntegralKahanFinalizeV2dVsx(&acc), vec_splats(config->deltaT));
+}
+
+/**
+ * rbdIntegralStepAgeV1dVsx
+ *
+ * Compute trapezoidal integral with equivalent-age offset and linear interpolation
+ * at a single time instant with POWER8 VSX 128bit
+ *
+ * Input:
+ *      const struct rbdIntegralConfig *config
+ *      unsigned int time
+ *
+ * Output:
+ *      None
+ *
+ * Description:
+ *  This function computes the trapezoidal integral:
+ *  - I(t) = \int_0^t{\prod_{i=0}^{M-1}{f_i(\tau)} \cdot h_0((t - \tau) + u(\tau) + \epsilon(\tau)) d\tau}
+ *  using linear interpolation on h_0 and internal Kahan compensated summation
+ *  exploiting POWER8 VSX 128bit (2 tau nodes in parallel + horizontal compensated reduction)
+ *
+ * Parameters:
+ *      config: RBD integral configuration (with RBD_INTEGRAL_FLAG_EQUIVALENT_AGE set)
+ *      time: current time instant (must be >= 1)
+ *
+ * Return (double64x2):
+ *  Computed integral value in Lane 0
+ */
+static FUNCTION_TARGET("vsx") double64x2 rbdIntegralStepAgeV1dVsx(
+        const struct rbdIntegralConfig *config,
+        unsigned int time)
+{
+    struct rbdIntegralKahanAccV2dVsx acc;
+    unsigned int tau;
+    unsigned int ii;
+    size_t cIdx0;
+    size_t cIdx1;
+    const double *fwd;
+    const double *conv;
+    const unsigned int *ageOffsets;
+    const double *ageFracs;
+    double64x2 v2dFwd;
+    double64x2 v2dC0;
+    double64x2 v2dC1;
+    double64x2 v2dEps;
+    double64x2 v2dConv;
+    double64x2 v2dBlk;
+
+    /* Initialize the Kahan summation accumulator */
+    rbdIntegralKahanInitV2dVsx(&acc);
+
+    conv = config->convolvedFactors[0];
+    ageOffsets = config->ageOffsets;
+    ageFracs = config->ageFracs;
+
+    tau = 1U;
+
+    /* Fast path: single (or pre-reduced) forward factor with Blocked Kahan */
+    if (config->numForward == 1U) {
+        fwd = config->forwardFactors[0];
+
+        /* For each internal time instant inside a full Kahan Block... */
+        while ((tau + (RBD_INTEGRAL_KAHAN_BLOCK * V2D)) <= time) {
+            v2dBlk = v2dZeros;
+            for (ii = 0U; ii < (RBD_INTEGRAL_KAHAN_BLOCK * V2D); ii += V2D) {
+                cIdx0 = (size_t)(time - (tau + ii)) + (size_t)ageOffsets[tau + ii];
+                cIdx1 = (size_t)(time - (tau + ii + 1U)) + (size_t)ageOffsets[tau + ii + 1U];
+                v2dFwd = vectorLoad(&fwd[tau + ii]);
+                v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+                v2dC0 = vec_insert(conv[cIdx1], v2dC0, 1);
+                v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+                v2dC1 = vec_insert(conv[cIdx1 + 1U], v2dC1, 1);
+                v2dEps = vectorLoad(&ageFracs[tau + ii]);
+                v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+            tau += (RBD_INTEGRAL_KAHAN_BLOCK * V2D);
+        }
+
+        /* Is at least 1 internal time instant remaining? */
+        if (tau < time) {
+            v2dBlk = v2dZeros;
+            while ((tau + V2D) <= time) {
+                cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                cIdx1 = (size_t)(time - (tau + 1U)) + (size_t)ageOffsets[tau + 1U];
+                v2dFwd = vectorLoad(&fwd[tau]);
+                v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+                v2dC0 = vec_insert(conv[cIdx1], v2dC0, 1);
+                v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+                v2dC1 = vec_insert(conv[cIdx1 + 1U], v2dC1, 1);
+                v2dEps = vectorLoad(&ageFracs[tau]);
+                v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+                tau += V2D;
+            }
+            if (tau < time) {
+                cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+                v2dFwd = vec_insert(fwd[tau], v2dZeros, 0);
+                v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+                v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+                v2dEps = vec_insert(ageFracs[tau], v2dZeros, 0);
+                v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+                v2dBlk = vec_madd(v2dFwd, v2dConv, v2dBlk);
+            }
+            rbdIntegralKahanAddV2dVsx(&acc, v2dBlk);
+        }
+
+        /* External boundary nodes: Lane 0 = tau = 0, Lane 1 = tau = time, weight 0.5 */
+        cIdx0 = (size_t)time + (size_t)ageOffsets[0];
+        cIdx1 = (size_t)ageOffsets[time];
+        v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+        v2dC0 = vec_insert(conv[cIdx1], v2dC0, 1);
+        if (ageFracs[0] != 0.0) {
+            v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+            v2dEps = vec_insert(ageFracs[0], v2dZeros, 0);
+        }
+        else {
+            v2dC1 = v2dZeros;
+            v2dEps = v2dZeros;
+        }
+        v2dC1 = vec_insert(conv[cIdx1 + 1U], v2dC1, 1);
+        v2dEps = vec_insert(ageFracs[time], v2dEps, 1);
+        v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+
+        v2dFwd = vec_insert(fwd[0], v2dZeros, 0);
+        v2dFwd = vec_mul(vec_insert(fwd[time], v2dFwd, 1), v2dHalfs);
+        rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+    }
+    else {
+        /* Generic fallback for M == 0 or unreduced M > 1 */
+        while ((tau + V2D) <= time) {
+            cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            cIdx1 = (size_t)(time - (tau + 1U)) + (size_t)ageOffsets[tau + 1U];
+            v2dFwd = rbdIntegralEvalForwardV2dVsx(config, tau);
+            v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+            v2dC0 = vec_insert(conv[cIdx1], v2dC0, 1);
+            v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+            v2dC1 = vec_insert(conv[cIdx1 + 1U], v2dC1, 1);
+            v2dEps = vectorLoad(&ageFracs[tau]);
+            v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+            rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+            tau += V2D;
+        }
+        if (tau < time) {
+            cIdx0 = (size_t)(time - tau) + (size_t)ageOffsets[tau];
+            v2dFwd = rbdIntegralEvalForwardV1dVsx(config, tau);
+            v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+            v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+            v2dEps = vec_insert(ageFracs[tau], v2dZeros, 0);
+            v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+            rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
+        }
+
+        /* External boundary nodes: Lane 0 = tau = 0, Lane 1 = tau = time, weight 0.5 */
+        cIdx0 = (size_t)time + (size_t)ageOffsets[0];
+        cIdx1 = (size_t)ageOffsets[time];
+        v2dC0 = vec_insert(conv[cIdx0], v2dZeros, 0);
+        v2dC0 = vec_insert(conv[cIdx1], v2dC0, 1);
+        if (ageFracs[0] != 0.0) {
+            v2dC1 = vec_insert(conv[cIdx0 + 1U], v2dZeros, 0);
+            v2dEps = vec_insert(ageFracs[0], v2dZeros, 0);
+        }
+        else {
+            v2dC1 = v2dZeros;
+            v2dEps = v2dZeros;
+        }
+        v2dC1 = vec_insert(conv[cIdx1 + 1U], v2dC1, 1);
+        v2dEps = vec_insert(ageFracs[time], v2dEps, 1);
+        v2dConv = vec_madd(v2dEps, vec_sub(v2dC1, v2dC0), v2dC0);
+
+        v2dFwd = vec_mul(vec_mergeh(rbdIntegralEvalForwardV1dVsx(config, 0U),
+                rbdIntegralEvalForwardV1dVsx(config, time)),
+                v2dHalfs);
         rbdIntegralKahanAddMulV2dVsx(&acc, v2dFwd, v2dConv);
     }
 

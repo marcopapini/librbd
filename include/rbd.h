@@ -31,6 +31,7 @@ extern "C" {
 #define RBD_BRIDGE_COMPONENTS       5       /* Number of components in Bridge RBD block */
 #define RBD_HOT_STANDBY_COMPONENTS  3       /* Number of components in Hot Stand-by RBD block */
 #define RBD_COLD_STANDBY_COMPONENTS 3       /* Number of components in Cold Stand-by RBD block */
+#define RBD_WARM_STANDBY_COMPONENTS 3       /* Number of components in Warm Stand-by RBD block */
 #define RBD_FDEP_COMPONENTS         2       /* Number of components in F-DEP RBD block */
 #define RBD_PDEP_COMPONENTS         2       /* Number of components in P-DEP RBD block */
 
@@ -374,6 +375,51 @@ EXTERN int rbdHotStandby(double *reliabilities, double *output, unsigned char nu
  *  0 in case of successful computation, < 0 otherwise
  */
 EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes, double deltaT);
+
+/**
+ * rbdWarmStandby
+ *
+ * Compute reliability of a Warm Stand-by RBD system
+ *
+ * Input:
+ *      double *reliabilities
+ *      unsigned char numComponents
+ *      unsigned int numTimes
+ *      double *activeStandby
+ *      unsigned int numTimesActive
+ *      double deltaT
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a Warm Stand-by RBD system
+ *  under the Cumulative Exposure Model:
+ *  - R_{WSP}(t) = R_pri(t) + \int_0^t f_pri(\tau) * R_swi(\tau) * R_act(t - \tau + u(\tau)) d\tau
+ *  where u(\tau) is the equivalent active age such that R_act(u(\tau)) = R_warm(\tau)
+ *
+ * Parameters:
+ *      reliabilities: this matrix contains the input reliabilities of the three T-length
+ *                      curves at the provided time instants. The matrix shall be provided as
+ *                      a NxT one, where N == 3 and T is the number of time instants.
+ *                      Row 0 is the primary component, row 1 is the warm (dormant) standby
+ *                      component, and row 2 is the switch unit
+ *      output: this array contains the reliabilities of Warm Stand-by RBD system computed at
+ *                      the provided time instants
+ *      numComponents: number of components in Warm Stand-by RBD system (N). Must be equal to 3
+ *      numTimes: number of time instants over which Warm Stand-by RBD shall be computed (T)
+ *      activeStandby: this array contains the reliability curve of the standby component
+ *                      in active mode over [0, numTimesActive), with numTimesActive >= numTimes.
+ *                      It must be monotonically non-increasing and cover the full residual
+ *                      lifetime horizon required by the equivalent ages of the warm curve
+ *      numTimesActive: number of time instants of the activeStandby curve (\tilde{T} >= T)
+ *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdWarmStandby(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes,
+                          double *activeStandby, unsigned int numTimesActive, double deltaT);
 
 /**
  * rbdPand
