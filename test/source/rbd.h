@@ -34,6 +34,7 @@ extern "C" {
 #define RBD_WARM_STANDBY_COMPONENTS 3       /* Number of components in Warm Stand-by RBD block */
 #define RBD_FDEP_COMPONENTS         2       /* Number of components in F-DEP RBD block */
 #define RBD_PDEP_COMPONENTS         2       /* Number of components in P-DEP RBD block */
+#define RBD_LOAD_SHARING_COMPONENTS 2       /* Number of components in Load Sharing RBD block */
 
 
 /* Declare extern symbols */
@@ -420,6 +421,91 @@ EXTERN int rbdColdStandby(double *reliabilities, double *output, unsigned char n
  */
 EXTERN int rbdWarmStandby(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes,
                           double *activeStandby, unsigned int numTimesActive, double deltaT);
+
+/**
+ * rbdLoadSharingGeneric
+ *
+ * Compute reliability of a generic 2-component Load Sharing (LSH) RBD system
+ *
+ * Input:
+ *      double *reliabilities
+ *      unsigned char numComponents
+ *      unsigned int numTimes
+ *      double *singleRelA
+ *      unsigned int numTimesSingleA
+ *      double *singleRelB
+ *      unsigned int numTimesSingleB
+ *      double deltaT
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of a generic 2-component Load Sharing
+ *  RBD system under the Cumulative Exposure Model:
+ *  - R_{LSH}(t) = R_A^{(2)}(t) * R_B^{(2)}(t)
+ *                 + \int_0^t f_A^{(2)}(\tau) * R_B^{(1)}(t - \tau + u_B(\tau)) d\tau
+ *                 + \int_0^t f_B^{(2)}(\tau) * R_A^{(1)}(t - \tau + u_A(\tau)) d\tau
+ *  where u_B(\tau) satisfies R_B^{(1)}(u_B(\tau)) = R_B^{(2)}(\tau) and
+ *  u_A(\tau) satisfies R_A^{(1)}(u_A(\tau)) = R_A^{(2)}(\tau)
+ *
+ * Parameters:
+ *      reliabilities: 2xT matrix of shared-load reliability curves at the provided time instants
+ *                      (row 0 = R_A^{(2)}, row 1 = R_B^{(2)})
+ *      output: array of length T filled with computed Load Sharing RBD reliabilities
+ *      numComponents: number of components in Load Sharing RBD system (N). Must be equal to 2
+ *      numTimes: number of time instants over which Load Sharing RBD shall be computed (T)
+ *      singleRelA: reliability curve of component A under full (single-component) load R_A^{(1)}
+ *                      over [0, numTimesSingleA), with numTimesSingleA >= numTimes
+ *      numTimesSingleA: number of time instants of singleRelA (\tilde{T}_A >= T)
+ *      singleRelB: reliability curve of component B under full (single-component) load R_B^{(1)}
+ *                      over [0, numTimesSingleB), with numTimesSingleB >= numTimes
+ *      numTimesSingleB: number of time instants of singleRelB (\tilde{T}_B >= T)
+ *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdLoadSharingGeneric(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes,
+        double *singleRelA, unsigned int numTimesSingleA, double *singleRelB, unsigned int numTimesSingleB, double deltaT);
+
+/**
+ * rbdLoadSharingIdentical
+ *
+ * Compute reliability of an identical 2-component Load Sharing (LSH) RBD system
+ *
+ * Input:
+ *      double *reliabilities
+ *      unsigned char numComponents
+ *      unsigned int numTimes
+ *      double *singleRel
+ *      unsigned int numTimesSingle
+ *      double deltaT
+ *
+ * Output:
+ *      double *output
+ *
+ * Description:
+ *  This function computes the reliabilities over time of an identical 2-component Load Sharing
+ *  RBD system under the Cumulative Exposure Model:
+ *  - R_{LSH}(t) = (R^{(2)}(t))^2 + 2 * \int_0^t f^{(2)}(\tau) * R^{(1)}(t - \tau + u(\tau)) d\tau
+ *  where u(\tau) satisfies R^{(1)}(u(\tau)) = R^{(2)}(\tau)
+ *
+ * Parameters:
+ *      reliabilities: array of length T containing the shared-load reliability curve R^{(2)}
+ *      output: array of length T filled with computed Load Sharing RBD reliabilities
+ *      numComponents: number of components in Load Sharing RBD system (N). Must be equal to 2
+ *      numTimes: number of time instants over which Load Sharing RBD shall be computed (T)
+ *      singleRel: reliability curve under full (single-component) load R^{(1)} over
+ *                      [0, numTimesSingle), with numTimesSingle >= numTimes
+ *      numTimesSingle: number of time instants of singleRel (\tilde{T} >= T)
+ *      deltaT: time difference between two consecutive time instants
+ *
+ * Return (int):
+ *  0 in case of successful computation, < 0 otherwise
+ */
+EXTERN int rbdLoadSharingIdentical(double *reliabilities, double *output, unsigned char numComponents, unsigned int numTimes,
+        double *singleRel, unsigned int numTimesSingle, double deltaT);
 
 /**
  * rbdPand

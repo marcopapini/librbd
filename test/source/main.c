@@ -32,6 +32,7 @@
 #define TEST_HOT_STANDBY
 #define TEST_COLD_STANDBY
 #define TEST_WARM_STANDBY
+#define TEST_LOAD_SHARING
 #define TEST_PAND
 #define TEST_FDEP
 #define TEST_PDEP
@@ -116,6 +117,14 @@ static const rbdDim rbdStandbyRejuvTests[] = {
 #endif
 #endif
 
+#if defined(TEST_LOAD_SHARING)
+static const rbdDim rbdLoadSharingTests[] = {
+        {2, 1}, {2, 2}, {2, 3}, {2, 4}, {2, 7}, {2, 10},
+        {2, 1000}, {2, 1607}, {2, 5000}, {2, 10000}, {2, 20000}, {2, 50000},
+        {2, 50001}, {2, 50002}, {2, 50003}, {2, 100000}, {2, 200000},
+};
+#endif
+
 #if defined(TEST_FDEP) || defined(TEST_PDEP)
 static const rbdDim rbdPdepTests[] = {
         {2, 1}, {2, 2}, {2, 3}, {2, 4}, {2, 7}, {2, 10},
@@ -124,8 +133,8 @@ static const rbdDim rbdPdepTests[] = {
 };
 #endif
 
-#if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY) || defined(TEST_PAND) || \
-    defined(TEST_SEQ)
+#if defined(TEST_COLD_STANDBY) || defined(TEST_HOT_STANDBY) || defined(TEST_WARM_STANDBY) || \
+    defined(TEST_LOAD_SHARING) || defined(TEST_PAND) || defined(TEST_SEQ)
 #define DELTA_T                 1.0
 #endif
 
@@ -202,8 +211,9 @@ static const double lambda[] = {
 #endif
 #if defined(TEST_HOT_STANDBY) || defined(TEST_COLD_STANDBY) || defined(TEST_WARM_STANDBY)
 #define NUM_STANDBY_EXPERIMENTS         ((sizeof(rbdStandbyTests) / sizeof(rbdDim)))
-#if defined(TEST_WARM_STANDBY)
-#define NUM_STANDBY_REJUV_EXPERIMENTS   ((sizeof(rbdStandbyRejuvTests) / sizeof(rbdDim)))
+#endif
+#if defined(TEST_LOAD_SHARING)
+#define NUM_LOAD_SHARING_EXPERIMENTS    ((sizeof(rbdLoadSharingTests) / sizeof(rbdDim)))
 #endif
 #if defined(TEST_FDEP) || defined(TEST_PDEP)
 #define NUM_PDEP_EXPERIMENTS            ((sizeof(rbdPdepTests) / sizeof(rbdDim)))
@@ -236,10 +246,11 @@ static resultExperiment resultHotStandbyGeneric[NUM_STANDBY_EXPERIMENTS];
 static resultExperiment resultColdStandbyGeneric[NUM_STANDBY_EXPERIMENTS];
 #endif
 #if defined(TEST_WARM_STANDBY)
-static resultExperiment resultWarmStandbyClassic[NUM_STANDBY_EXPERIMENTS];
-static resultExperiment resultWarmStandbyClassicRejuv[NUM_STANDBY_REJUV_EXPERIMENTS];
-static resultExperiment resultWarmStandbyOver[NUM_STANDBY_EXPERIMENTS];
-static resultExperiment resultWarmStandbyOverRejuv[NUM_STANDBY_REJUV_EXPERIMENTS];
+static resultExperiment resultWarmStandby[NUM_STANDBY_EXPERIMENTS];
+#endif
+#if defined(TEST_LOAD_SHARING)
+static resultExperiment resultLoadSharingGeneric[NUM_LOAD_SHARING_EXPERIMENTS];
+static resultExperiment resultLoadSharingIdentical[NUM_LOAD_SHARING_EXPERIMENTS];
 #endif
 #if defined(TEST_PAND)
 static resultExperiment resultPandGeneric[NUM_EXPERIMENTS];
@@ -421,6 +432,10 @@ int main(int argc, char **argv)
     double *activeArr;
     unsigned int numTimesActive;
     unsigned int rejuvIdx;
+#endif
+#if defined(TEST_LOAD_SHARING)
+    double *singleArrA;
+    double *singleArrB;
 #endif
     FILE *pFile;
     char filename[300];
@@ -1045,7 +1060,6 @@ int main(int argc, char **argv)
 #endif
 
 #if defined(TEST_WARM_STANDBY)
-    /* Case 1: Classic (lambda_active = lambda[4] > lambda_warm = lambda[1], T_active = T) */
     for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
         relMat = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numComponents * rbdStandbyTests[ii].numTimes);
         activeArr = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numTimes);
@@ -1060,154 +1074,87 @@ int main(int argc, char **argv)
             activeArr[jj] = exp((0.0 - lambda[4]) * (double)jj);
         }
 
-        resultWarmStandbyClassic[ii].rbdDim = rbdStandbyTests[ii];
+        resultWarmStandby[ii].rbdDim = rbdStandbyTests[ii];
         for (jj = 0; jj < NUM_RUNS; ++jj) {
-            printf("Warm Standby (classic) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_EXPERIMENTS, rbdStandbyTests[ii].numTimes);
+            printf("Warm Standby experiment %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_EXPERIMENTS, rbdStandbyTests[ii].numTimes);
             clock_gettime(CLOCK_MONOTONIC, &start);
             rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyTests[ii].numTimes,
                            activeArr, rbdStandbyTests[ii].numTimes, DELTA_T);
             clock_gettime(CLOCK_MONOTONIC, &now);
             if (jj == 0) {
-                snprintf(filename, sizeof(filename), "out_warm_standby_classic_%dx%d.txt", rbdStandbyTests[ii].numComponents, rbdStandbyTests[ii].numTimes);
+                snprintf(filename, sizeof(filename), "out_warm_standby_%dx%d.txt", rbdStandbyTests[ii].numComponents, rbdStandbyTests[ii].numTimes);
                 printLog(filename, output, rbdStandbyTests[ii].numTimes);
             }
             timeDiff(&start, &now, &diff);
-            resultWarmStandbyClassic[ii].time[jj] = diff;
+            resultWarmStandby[ii].time[jj] = diff;
         }
-        sortTimes(&resultWarmStandbyClassic[ii].time[0], NUM_RUNS);
-        getMedianTime(&resultWarmStandbyClassic[ii].time[0], NUM_RUNS, &resultWarmStandbyClassic[ii].medianTime);
-        resultWarmStandbyClassic[ii].minTime = resultWarmStandbyClassic[ii].time[0];
-        resultWarmStandbyClassic[ii].maxTime = resultWarmStandbyClassic[ii].time[NUM_RUNS - 1];
+        sortTimes(&resultWarmStandby[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultWarmStandby[ii].time[0], NUM_RUNS, &resultWarmStandby[ii].medianTime);
+        resultWarmStandby[ii].minTime = resultWarmStandby[ii].time[0];
+        resultWarmStandby[ii].maxTime = resultWarmStandby[ii].time[NUM_RUNS - 1];
 
         free(relMat);
         free(activeArr);
         free(output);
     }
+#endif
 
-    /* Case 2: Classic + Rejuvenation at T / 2 */
-    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
-        relMat = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numComponents * rbdStandbyRejuvTests[ii].numTimes);
-        activeArr = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numTimes);
-        output = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numTimes);
+#if defined(TEST_LOAD_SHARING)
+    for (ii = 0; ii < NUM_LOAD_SHARING_EXPERIMENTS; ++ii) {
+        relMat = (double *)malloc(sizeof(double) * rbdLoadSharingTests[ii].numComponents * rbdLoadSharingTests[ii].numTimes);
+        singleArrA = (double *)malloc(sizeof(double) * rbdLoadSharingTests[ii].numTimes);
+        singleArrB = (double *)malloc(sizeof(double) * rbdLoadSharingTests[ii].numTimes);
+        output = (double *)malloc(sizeof(double) * rbdLoadSharingTests[ii].numTimes);
 
-        for (kk = 0; kk < rbdStandbyRejuvTests[ii].numComponents; ++kk) {
-            for (jj = 0; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
-                relMat[jj + kk * rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
-            }
-        }
-        rejuvIdx = rbdStandbyRejuvTests[ii].numTimes / 2U;
-        for (jj = rejuvIdx; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
-            relMat[jj + rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[1]) * (double)(jj - rejuvIdx));
-        }
-        for (jj = 0; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
-            activeArr[jj] = exp((0.0 - lambda[4]) * (double)jj);
+        for (jj = 0; jj < rbdLoadSharingTests[ii].numTimes; ++jj) {
+            relMat[jj] = exp((0.0 - lambda[1]) * (double)jj);
+            relMat[jj + rbdLoadSharingTests[ii].numTimes] = exp((0.0 - lambda[3]) * (double)jj);
+            singleArrA[jj] = exp((0.0 - lambda[0]) * (double)jj);
+            singleArrB[jj] = exp((0.0 - lambda[4]) * (double)jj);
         }
 
-        resultWarmStandbyClassicRejuv[ii].rbdDim = rbdStandbyRejuvTests[ii];
+        resultLoadSharingGeneric[ii].rbdDim = rbdLoadSharingTests[ii];
+        resultLoadSharingIdentical[ii].rbdDim = rbdLoadSharingTests[ii];
+
         for (jj = 0; jj < NUM_RUNS; ++jj) {
-            printf("Warm Standby (classic+rejuv) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_REJUV_EXPERIMENTS, rbdStandbyRejuvTests[ii].numTimes);
+            printf("Load Sharing experiment %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_LOAD_SHARING_EXPERIMENTS, rbdLoadSharingTests[ii].numTimes);
             clock_gettime(CLOCK_MONOTONIC, &start);
-            rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyRejuvTests[ii].numTimes,
-                           activeArr, rbdStandbyRejuvTests[ii].numTimes, DELTA_T);
+            rbdLoadSharingGeneric(relMat, output, RBD_LOAD_SHARING_COMPONENTS, rbdLoadSharingTests[ii].numTimes,
+                                  singleArrA, rbdLoadSharingTests[ii].numTimes,
+                                  singleArrB, rbdLoadSharingTests[ii].numTimes, DELTA_T);
             clock_gettime(CLOCK_MONOTONIC, &now);
             if (jj == 0) {
-                snprintf(filename, sizeof(filename), "out_warm_standby_classic_rejuv_%dx%d.txt", rbdStandbyRejuvTests[ii].numComponents, rbdStandbyRejuvTests[ii].numTimes);
-                printLog(filename, output, rbdStandbyRejuvTests[ii].numTimes);
+                snprintf(filename, sizeof(filename), "out_load_sharing_gen_%dx%d.txt", rbdLoadSharingTests[ii].numComponents, rbdLoadSharingTests[ii].numTimes);
+                printLog(filename, output, rbdLoadSharingTests[ii].numTimes);
             }
             timeDiff(&start, &now, &diff);
-            resultWarmStandbyClassicRejuv[ii].time[jj] = diff;
-        }
-        sortTimes(&resultWarmStandbyClassicRejuv[ii].time[0], NUM_RUNS);
-        getMedianTime(&resultWarmStandbyClassicRejuv[ii].time[0], NUM_RUNS, &resultWarmStandbyClassicRejuv[ii].medianTime);
-        resultWarmStandbyClassicRejuv[ii].minTime = resultWarmStandbyClassicRejuv[ii].time[0];
-        resultWarmStandbyClassicRejuv[ii].maxTime = resultWarmStandbyClassicRejuv[ii].time[NUM_RUNS - 1];
+            resultLoadSharingGeneric[ii].time[jj] = diff;
 
-        free(relMat);
-        free(activeArr);
-        free(output);
-    }
-
-    /* Case 3: Overshoot (lambda_active = lambda[3] < lambda_warm = lambda[1], T_active = 3 * T) */
-    for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
-        numTimesActive = 3U * rbdStandbyTests[ii].numTimes;
-        relMat = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numComponents * rbdStandbyTests[ii].numTimes);
-        activeArr = (double *)malloc(sizeof(double) * numTimesActive);
-        output = (double *)malloc(sizeof(double) * rbdStandbyTests[ii].numTimes);
-
-        for (kk = 0; kk < rbdStandbyTests[ii].numComponents; ++kk) {
-            for (jj = 0; jj < rbdStandbyTests[ii].numTimes; ++jj) {
-                relMat[jj + kk * rbdStandbyTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
-            }
-        }
-        for (jj = 0; jj < numTimesActive; ++jj) {
-            activeArr[jj] = exp((0.0 - lambda[3]) * (double)jj);
-        }
-
-        resultWarmStandbyOver[ii].rbdDim = rbdStandbyTests[ii];
-        for (jj = 0; jj < NUM_RUNS; ++jj) {
-            printf("Warm Standby (overshoot) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_EXPERIMENTS, rbdStandbyTests[ii].numTimes);
             clock_gettime(CLOCK_MONOTONIC, &start);
-            rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyTests[ii].numTimes,
-                           activeArr, numTimesActive, DELTA_T);
+            rbdLoadSharingIdentical(&relMat[0], output, RBD_LOAD_SHARING_COMPONENTS, rbdLoadSharingTests[ii].numTimes,
+                                    singleArrA, rbdLoadSharingTests[ii].numTimes, DELTA_T);
             clock_gettime(CLOCK_MONOTONIC, &now);
             if (jj == 0) {
-                snprintf(filename, sizeof(filename), "out_warm_standby_over_%dx%d.txt", rbdStandbyTests[ii].numComponents, rbdStandbyTests[ii].numTimes);
-                printLog(filename, output, rbdStandbyTests[ii].numTimes);
+                snprintf(filename, sizeof(filename), "out_load_sharing_id_%dx%d.txt", rbdLoadSharingTests[ii].numComponents, rbdLoadSharingTests[ii].numTimes);
+                printLog(filename, output, rbdLoadSharingTests[ii].numTimes);
             }
             timeDiff(&start, &now, &diff);
-            resultWarmStandbyOver[ii].time[jj] = diff;
+            resultLoadSharingIdentical[ii].time[jj] = diff;
         }
-        sortTimes(&resultWarmStandbyOver[ii].time[0], NUM_RUNS);
-        getMedianTime(&resultWarmStandbyOver[ii].time[0], NUM_RUNS, &resultWarmStandbyOver[ii].medianTime);
-        resultWarmStandbyOver[ii].minTime = resultWarmStandbyOver[ii].time[0];
-        resultWarmStandbyOver[ii].maxTime = resultWarmStandbyOver[ii].time[NUM_RUNS - 1];
+
+        sortTimes(&resultLoadSharingGeneric[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultLoadSharingGeneric[ii].time[0], NUM_RUNS, &resultLoadSharingGeneric[ii].medianTime);
+        resultLoadSharingGeneric[ii].minTime = resultLoadSharingGeneric[ii].time[0];
+        resultLoadSharingGeneric[ii].maxTime = resultLoadSharingGeneric[ii].time[NUM_RUNS - 1];
+
+        sortTimes(&resultLoadSharingIdentical[ii].time[0], NUM_RUNS);
+        getMedianTime(&resultLoadSharingIdentical[ii].time[0], NUM_RUNS, &resultLoadSharingIdentical[ii].medianTime);
+        resultLoadSharingIdentical[ii].minTime = resultLoadSharingIdentical[ii].time[0];
+        resultLoadSharingIdentical[ii].maxTime = resultLoadSharingIdentical[ii].time[NUM_RUNS - 1];
 
         free(relMat);
-        free(activeArr);
-        free(output);
-    }
-
-    /* Case 4: Overshoot + Rejuvenation at T / 2 */
-    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
-        numTimesActive = 3U * rbdStandbyRejuvTests[ii].numTimes;
-        relMat = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numComponents * rbdStandbyRejuvTests[ii].numTimes);
-        activeArr = (double *)malloc(sizeof(double) * numTimesActive);
-        output = (double *)malloc(sizeof(double) * rbdStandbyRejuvTests[ii].numTimes);
-
-        for (kk = 0; kk < rbdStandbyRejuvTests[ii].numComponents; ++kk) {
-            for (jj = 0; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
-                relMat[jj + kk * rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[kk]) * (double)jj);
-            }
-        }
-        rejuvIdx = rbdStandbyRejuvTests[ii].numTimes / 2U;
-        for (jj = rejuvIdx; jj < rbdStandbyRejuvTests[ii].numTimes; ++jj) {
-            relMat[jj + rbdStandbyRejuvTests[ii].numTimes] = exp((0.0 - lambda[1]) * (double)(jj - rejuvIdx));
-        }
-        for (jj = 0; jj < numTimesActive; ++jj) {
-            activeArr[jj] = exp((0.0 - lambda[3]) * (double)jj);
-        }
-
-        resultWarmStandbyOverRejuv[ii].rbdDim = rbdStandbyRejuvTests[ii];
-        for (jj = 0; jj < NUM_RUNS; ++jj) {
-            printf("Warm Standby (overshoot+rejuv) exp %d (%d/%lu) - Times %d\n", jj + 1, ii + 1, (unsigned long)NUM_STANDBY_REJUV_EXPERIMENTS, rbdStandbyRejuvTests[ii].numTimes);
-            clock_gettime(CLOCK_MONOTONIC, &start);
-            rbdWarmStandby(&relMat[0], output, RBD_WARM_STANDBY_COMPONENTS, rbdStandbyRejuvTests[ii].numTimes,
-                           activeArr, numTimesActive, DELTA_T);
-            clock_gettime(CLOCK_MONOTONIC, &now);
-            if (jj == 0) {
-                snprintf(filename, sizeof(filename), "out_warm_standby_over_rejuv_%dx%d.txt", rbdStandbyRejuvTests[ii].numComponents, rbdStandbyRejuvTests[ii].numTimes);
-                printLog(filename, output, rbdStandbyRejuvTests[ii].numTimes);
-            }
-            timeDiff(&start, &now, &diff);
-            resultWarmStandbyOverRejuv[ii].time[jj] = diff;
-        }
-        sortTimes(&resultWarmStandbyOverRejuv[ii].time[0], NUM_RUNS);
-        getMedianTime(&resultWarmStandbyOverRejuv[ii].time[0], NUM_RUNS, &resultWarmStandbyOverRejuv[ii].medianTime);
-        resultWarmStandbyOverRejuv[ii].minTime = resultWarmStandbyOverRejuv[ii].time[0];
-        resultWarmStandbyOverRejuv[ii].maxTime = resultWarmStandbyOverRejuv[ii].time[NUM_RUNS - 1];
-
-        free(relMat);
-        free(activeArr);
+        free(singleArrA);
+        free(singleArrB);
         free(output);
     }
 #endif
@@ -1535,43 +1482,35 @@ int main(int argc, char **argv)
 #endif
 
 #if defined(TEST_WARM_STANDBY)
-    pFile = fopen("log_warm_standby_classic.txt", "w");
+    pFile = fopen("log_warm_standby.txt", "w");
     fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
     for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
-        fprintf(pFile, "%u, %u, ", resultWarmStandbyClassic[ii].rbdDim.numComponents, resultWarmStandbyClassic[ii].rbdDim.numTimes);
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassic[ii].minTime.tv_sec, (resultWarmStandbyClassic[ii].minTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassic[ii].maxTime.tv_sec, (resultWarmStandbyClassic[ii].maxTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyClassic[ii].medianTime.tv_sec, (resultWarmStandbyClassic[ii].medianTime.tv_nsec / 1000));
+        fprintf(pFile, "%u, %u, ", resultWarmStandby[ii].rbdDim.numComponents, resultWarmStandby[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandby[ii].minTime.tv_sec, (resultWarmStandby[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandby[ii].maxTime.tv_sec, (resultWarmStandby[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandby[ii].medianTime.tv_sec, (resultWarmStandby[ii].medianTime.tv_nsec / 1000));
+    }
+    fclose(pFile);
+#endif
+
+#if defined(TEST_LOAD_SHARING)
+    pFile = fopen("log_load_sharing_generic.txt", "w");
+    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
+    for (ii = 0; ii < NUM_LOAD_SHARING_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultLoadSharingGeneric[ii].rbdDim.numComponents, resultLoadSharingGeneric[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultLoadSharingGeneric[ii].minTime.tv_sec, (resultLoadSharingGeneric[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultLoadSharingGeneric[ii].maxTime.tv_sec, (resultLoadSharingGeneric[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultLoadSharingGeneric[ii].medianTime.tv_sec, (resultLoadSharingGeneric[ii].medianTime.tv_nsec / 1000));
     }
     fclose(pFile);
 
-    pFile = fopen("log_warm_standby_classic_rejuv.txt", "w");
+    pFile = fopen("log_load_sharing_identical.txt", "w");
     fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
-    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
-        fprintf(pFile, "%u, %u, ", resultWarmStandbyClassicRejuv[ii].rbdDim.numComponents, resultWarmStandbyClassicRejuv[ii].rbdDim.numTimes);
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassicRejuv[ii].minTime.tv_sec, (resultWarmStandbyClassicRejuv[ii].minTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyClassicRejuv[ii].maxTime.tv_sec, (resultWarmStandbyClassicRejuv[ii].maxTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyClassicRejuv[ii].medianTime.tv_sec, (resultWarmStandbyClassicRejuv[ii].medianTime.tv_nsec / 1000));
-    }
-    fclose(pFile);
-
-    pFile = fopen("log_warm_standby_over.txt", "w");
-    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
-    for (ii = 0; ii < NUM_STANDBY_EXPERIMENTS; ++ii) {
-        fprintf(pFile, "%u, %u, ", resultWarmStandbyOver[ii].rbdDim.numComponents, resultWarmStandbyOver[ii].rbdDim.numTimes);
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOver[ii].minTime.tv_sec, (resultWarmStandbyOver[ii].minTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOver[ii].maxTime.tv_sec, (resultWarmStandbyOver[ii].maxTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyOver[ii].medianTime.tv_sec, (resultWarmStandbyOver[ii].medianTime.tv_nsec / 1000));
-    }
-    fclose(pFile);
-
-    pFile = fopen("log_warm_standby_over_rejuv.txt", "w");
-    fprintf(pFile, "Blocks, Times, Min, Max, Median\n");
-    for (ii = 0; ii < NUM_STANDBY_REJUV_EXPERIMENTS; ++ii) {
-        fprintf(pFile, "%u, %u, ", resultWarmStandbyOverRejuv[ii].rbdDim.numComponents, resultWarmStandbyOverRejuv[ii].rbdDim.numTimes);
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOverRejuv[ii].minTime.tv_sec, (resultWarmStandbyOverRejuv[ii].minTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld, ", (long)resultWarmStandbyOverRejuv[ii].maxTime.tv_sec, (resultWarmStandbyOverRejuv[ii].maxTime.tv_nsec / 1000));
-        fprintf(pFile, "%ld.%06ld\n", (long)resultWarmStandbyOverRejuv[ii].medianTime.tv_sec, (resultWarmStandbyOverRejuv[ii].medianTime.tv_nsec / 1000));
+    for (ii = 0; ii < NUM_LOAD_SHARING_EXPERIMENTS; ++ii) {
+        fprintf(pFile, "%u, %u, ", resultLoadSharingIdentical[ii].rbdDim.numComponents, resultLoadSharingIdentical[ii].rbdDim.numTimes);
+        fprintf(pFile, "%ld.%06ld, ", (long)resultLoadSharingIdentical[ii].minTime.tv_sec, (resultLoadSharingIdentical[ii].minTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld, ", (long)resultLoadSharingIdentical[ii].maxTime.tv_sec, (resultLoadSharingIdentical[ii].maxTime.tv_nsec / 1000));
+        fprintf(pFile, "%ld.%06ld\n", (long)resultLoadSharingIdentical[ii].medianTime.tv_sec, (resultLoadSharingIdentical[ii].medianTime.tv_nsec / 1000));
     }
     fclose(pFile);
 #endif

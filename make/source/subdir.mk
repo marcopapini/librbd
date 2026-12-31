@@ -6,6 +6,7 @@ C_SRCS += \
 ../source/hot_standby.c \
 ../source/integral.c \
 ../source/koon.c \
+../source/load_sharing.c \
 ../source/pand.c \
 ../source/parallel.c \
 ../source/pdep.c \
@@ -21,6 +22,7 @@ C_DEPS += \
 ./source/hot_standby.d \
 ./source/integral.d \
 ./source/koon.d \
+./source/load_sharing.d \
 ./source/pand.d \
 ./source/parallel.d \
 ./source/pdep.d \
@@ -36,6 +38,7 @@ OBJS_AR += \
 ./source/hot_standby.ar.o \
 ./source/integral.ar.o \
 ./source/koon.ar.o \
+./source/load_sharing.ar.o \
 ./source/pand.ar.o \
 ./source/parallel.ar.o \
 ./source/pdep.ar.o \
@@ -51,6 +54,7 @@ OBJS_SO += \
 ./source/hot_standby.so.o \
 ./source/integral.so.o \
 ./source/koon.so.o \
+./source/load_sharing.so.o \
 ./source/pand.so.o \
 ./source/parallel.so.o \
 ./source/pdep.so.o \

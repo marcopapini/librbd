@@ -82,6 +82,7 @@
     <ClInclude Include="..\..\source\hot_standby.h" />
     <ClInclude Include="..\..\source\integral.h" />
     <ClInclude Include="..\..\source\koon.h" />
+    <ClInclude Include="..\..\source\load_sharing.h" />
     <ClInclude Include="..\..\source\noarch\rbd_internal_noarch.h" />
     <ClInclude Include="..\..\source\os\os.h" />
     <ClInclude Include="..\..\source\pand.h" />
@@ -819,6 +820,7 @@
     <ClCompile Include="..\..\source\hot_standby.c" />
     <ClCompile Include="..\..\source\integral.c" />
     <ClCompile Include="..\..\source\koon.c" />
+    <ClCompile Include="..\..\source\load_sharing.c" />
     <ClCompile Include="..\..\source\noarch\bdd_noarch.c" />
     <ClCompile Include="..\..\source\noarch\bridge_noarch.c" />
     <ClCompile Include="..\..\source\noarch\failure_density_noarch.c" />
